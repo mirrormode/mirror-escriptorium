@@ -220,7 +220,8 @@ class QualifyModelTestCase(CoreFactoryTestCase):
             os.makedirs(modeldir, exist_ok=True)
             with open(modelpath, 'wb') as f:
                 f.write(b'not a safetensors file')
-        model.file = modelpath
+        relative_path = os.path.relpath(modelpath, settings.MEDIA_ROOT)
+        model.file = relative_path
         model.save()
         return model
 
