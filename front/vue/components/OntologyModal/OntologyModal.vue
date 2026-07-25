@@ -393,7 +393,9 @@ export default {
             });
             const settingKey = this.settingKeys[this.tab];
             // store color by new name on form state
-            this.colorFormState[settingKey][value.name] = item.color;
+            if (settingKey) {
+                this.colorFormState[settingKey][value.name] = item.color;
+            }
         },
         /**
          * Handle checking and unchecking default types
