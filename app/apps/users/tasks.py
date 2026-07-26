@@ -31,7 +31,8 @@ def email_result(result_interface, success=True):
 
 
 @shared_task
-def async_email(subject, message, recipients, html=None, result_interface=None):
+def async_email(subject, message, recipients, html=None, result_interface=None,
+                reply_to=None):
     """
     Task used by celery to send an email,
     if in doubt use the higher level function in escriptorium.utils
@@ -43,7 +44,8 @@ def async_email(subject, message, recipients, html=None, result_interface=None):
             settings.DEFAULT_FROM_EMAIL,
             recipients,
             fail_silently=False,
-            html_message=html)
+            html_message=html,
+            reply_to=reply_to)
     except Exception:  # Good old catch all, fine in this case
         logger.exception('Error sending email %s to %s.', subject, recipients)
         if result_interface:
