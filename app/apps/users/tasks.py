@@ -5,7 +5,7 @@ import logging
 from celery import shared_task
 from django.apps import apps
 from django.conf import settings
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
 
 # DO NOT REMOVE THIS IMPORT, it will break celery tasks located in this file
 from reporting.tasks import create_task_reporting  # noqa F401
@@ -38,14 +38,15 @@ def async_email(subject, message, recipients, html=None, result_interface=None,
     if in doubt use the higher level function in escriptorium.utils
     """
     try:
-        success = send_mail(
+        mail = EmailMultiAlternatives(
             subject,
             message,
             settings.DEFAULT_FROM_EMAIL,
             recipients,
-            fail_silently=False,
-            html_message=html,
             reply_to=reply_to)
+        if html:
+            mail.attach_alternative(html, 'text/html')
+        success = mail.send(fail_silently=False)
     except Exception:  # Good old catch all, fine in this case
         logger.exception('Error sending email %s to %s.', subject, recipients)
         if result_interface:
