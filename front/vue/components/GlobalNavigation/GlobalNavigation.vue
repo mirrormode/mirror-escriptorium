@@ -215,6 +215,12 @@
                 <ProfileIcon />
                 <span>Sign in</span>
             </a>
+            <LanguageSwitcher
+                v-if="languages && languages.length > 1"
+                class="escr-language-switcher"
+                :set-language-url="setLanguageUrl"
+                :languages="languages"
+            />
             <input
                 id="escr-lightdark-switcher"
                 type="checkbox"
@@ -236,6 +242,7 @@ import { Menu as VMenu } from "floating-vue";
 import DarkModeIcon from "../Icons/DarkModeIcon/DarkModeIcon.vue";
 import EscrLogo from "../Icons/EscrLogo/EscrLogo.vue";
 import HomeIcon from "../Icons/HomeIcon/HomeIcon.vue";
+import LanguageSwitcher from "../LanguageSwitcher/LanguageSwitcher.vue";
 import LightModeIcon from "../Icons/LightModeIcon/LightModeIcon.vue";
 import ModelsIcon from "../Icons/ModelsIcon/ModelsIcon.vue";
 import PeopleIcon from "../Icons/PeopleIcon/PeopleIcon.vue";
@@ -250,9 +257,10 @@ import { mapActions, mapState } from "vuex";
 export default {
     name: "EscrGlobalNavigation",
     components: {
-        EscrLogo,
         DarkModeIcon,
+        EscrLogo,
         HomeIcon,
+        LanguageSwitcher,
         LightModeIcon,
         ModelsIcon,
         PeopleIcon,
@@ -275,6 +283,14 @@ export default {
         csrfToken: {
             type: String,
             default: "",
+        },
+        setLanguageUrl: {
+            type: String,
+            required: true,
+        },
+        languages: {
+            type: Array,
+            default: null,
         },
     },
     data() {
