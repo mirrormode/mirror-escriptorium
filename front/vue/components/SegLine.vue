@@ -13,6 +13,12 @@ export default Vue.extend({
                 if (n) this.load();
             }
         },
+        "line.baseline": function(n, o) {
+            // changed outside of the segmenter (line transcription modal)
+            if (this.segmenterObject && JSON.stringify(n) !== JSON.stringify(o)) {
+                this.segmenterObject.update(n);
+            }
+        },
         "line.mask": function(n, o) {
             if (!_.isEqual(n, o)) {
                 this.segmenterObject.update(undefined, n);
