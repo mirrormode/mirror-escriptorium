@@ -130,6 +130,18 @@
                                 <PencilIcon />
                             </template>
                         </ToggleButton>
+                        <ToggleButton
+                            class="escr-cut-toggle"
+                            size="small"
+                            aria-label="Cut baseline"
+                            :disabled="!isBaselineEditEnabled || !line.baseline"
+                            :checked="isCutMode"
+                            :on-change="toggleCutMode"
+                        >
+                            <template #button-icon>
+                                <ScissorsIcon />
+                            </template>
+                        </ToggleButton>
                     </div>
                     <div class="new-section with-separator escr-line-zoom-tools">
                         <VDropdown
@@ -227,10 +239,11 @@
                             <svg
                                 v-show="isBaselineEditEnabled && line.baseline"
                                 class="baseline-editor-overlay"
+                                :class="{ 'cut-mode': isCutMode }"
                                 :width="baselineOverlayBox.width"
                                 :height="baselineOverlayBox.height"
                                 :viewBox="baselineOverlayViewBox"
-                                @mousedown="startBaselineDrag"
+                                @mousedown="onOverlayMouseDown"
                             >
                                 <g :transform="baselineOverlayTransform">
                                     <polygon
@@ -250,6 +263,7 @@
                                     />
                                     <circle
                                         v-for="(pt, idx) in activeBaseline"
+                                        v-show="!isCutMode"
                                         :key="'bl-pt-' + idx"
                                         :cx="pt[0]"
                                         :cy="pt[1]"
@@ -260,6 +274,18 @@
                                         vector-effect="non-scaling-stroke"
                                         class="baseline-point"
                                         :class="{ 'dragging': dragPointIndex === idx }"
+                                    />
+                                    <!-- selection rectangle while dragging in cut mode -->
+                                    <rect
+                                        v-if="cutRect"
+                                        :x="cutRect.x"
+                                        :y="cutRect.y"
+                                        :width="cutRect.width"
+                                        :height="cutRect.height"
+                                        fill="rgba(255, 0, 0, 0.1)"
+                                        stroke="red"
+                                        stroke-width="1"
+                                        vector-effect="non-scaling-stroke"
                                     />
                                 </g>
                             </svg>
@@ -535,6 +561,7 @@ import LineVersion from "./LineVersion.vue";
 import HelpVersions from "./HelpVersions.vue";
 import HelpCompareTranscriptions from "./HelpCompareTranscriptions.vue";
 import PencilIcon from "./Icons/PencilIcon/PencilIcon.vue";
+import ScissorsIcon from "./Icons/ScissorsIcon/ScissorsIcon.vue";
 import ToggleButton from "./ToggleButton/ToggleButton.vue";
 import TranscriptionSelector from "./TranscriptionSelector/TranscriptionSelector.vue";
 import DragVerticalIcon from "./Icons/DragVerticalIcon/DragVerticalIcon.vue";
@@ -556,6 +583,7 @@ export default Vue.extend({
         HelpVersions,
         HelpCompareTranscriptions,
         PencilIcon,
+        ScissorsIcon,
         ToggleButton,
         TranscriptionSelector,
         VDropdown,
@@ -579,6 +607,8 @@ export default Vue.extend({
             zoom: {scale: 1, x: 0, y: 0},
             boxHeight: this.loadBoxHeight(),
             isBaselineEditEnabled: false,
+            // cut mode of the baseline overlay: a click on the baseline cuts it
+            isCutMode: false,
             // view transform of the line preview image, set by computeImgStyles:
             // left/top/angle mirror the <img> transform, ratio is the display scale
             baselineView: null,
@@ -588,6 +618,8 @@ export default Vue.extend({
             dragOffset: null,
             // {pk, baseline} of a save which the store does not reflect yet
             pendingBaseline: null,
+            // cut-mode selection while dragging, in image coordinates
+            cutDrag: null,
         }
     },
     computed: {
@@ -714,11 +746,22 @@ export default Vue.extend({
             const view = this.baselineView;
             return 6 / ((view ? view.ratio : 1) * this.zoom.scale);
         },
+        cutRect() {
+            const d = this.cutDrag;
+            if (!d) return null;
+            return {
+                x: Math.min(d.x1, d.x2),
+                y: Math.min(d.y1, d.y2),
+                width: Math.abs(d.x2 - d.x1),
+                height: Math.abs(d.y2 - d.y1),
+            };
+        },
     },
     watch: {
         line() {
             this.resetZoom();
             this.cancelBaselineDrag();
+            this.cancelCutDrag();
             this.computeStyles();
             // the mask watcher fires for the new line, too: nothing left to do
             this.reframePending = false;
@@ -770,6 +813,7 @@ export default Vue.extend({
     },
     destroyed() {
         this.cancelBaselineDrag();
+        this.cancelCutDrag();
         // unbind all events to avoid duplicating them
         $(document).off("hide.bs.modal");
         $(document).off("show.bs.modal");
@@ -927,10 +971,200 @@ export default Vue.extend({
 
         toggleBaselineEdit(event) {
             this.isBaselineEditEnabled = event.target.checked;
+            if (!this.isBaselineEditEnabled) {
+                this.isCutMode = false;
+                this.cancelCutDrag();
+            }
+        },
+
+        toggleCutMode(event) {
+            this.isCutMode = event.target.checked;
+        },
+
+        onOverlayMouseDown(event) {
+            if (this.isCutMode) {
+                this.startCutDrag(event);
+            } else {
+                this.startBaselineDrag(event);
+            }
+        },
+
+        startCutDrag(event) {
+            if (event.button !== 0 || !this.baselineView) return;
+            if (!this.line || !this.line.baseline) return;
+            const pos = this.eventToImageCoords(event);
+            if (!pos) return;
+            this.cutDrag = { x1: pos.x, y1: pos.y, x2: pos.x, y2: pos.y };
+            document.addEventListener("mousemove", this.onCutDragMove);
+            document.addEventListener("mouseup", this.onCutDragEnd);
+            event.preventDefault();
+            // do not pan the excerpt while dragging the selection rectangle
+            event.stopPropagation();
+        },
+
+        onCutDragMove(event) {
+            if (!this.cutDrag) return;
+            const pos = this.eventToImageCoords(event);
+            if (!pos) return;
+            this.cutDrag.x2 = pos.x;
+            this.cutDrag.y2 = pos.y;
+        },
+
+        onCutDragEnd() {
+            const drag = this.cutDrag;
+            this.cancelCutDrag();
+            this.reframeIfPending();
+            if (!drag || !this.baselineView) return;
+            // a plain click without a real drag does nothing
+            const screenScale = this.baselineView.ratio * this.zoom.scale;
+            if (Math.hypot(drag.x2 - drag.x1, drag.y2 - drag.y1) * screenScale < 5)
+                return;
+            this.performCut(drag);
+        },
+
+        cancelCutDrag() {
+            document.removeEventListener("mousemove", this.onCutDragMove);
+            document.removeEventListener("mouseup", this.onCutDragEnd);
+            this.cutDrag = null;
+        },
+
+        pointInRect(p, rect) {
+            return p[0] >= rect.x1 && p[0] <= rect.x2
+                && p[1] >= rect.y1 && p[1] <= rect.y2;
+        },
+
+        // all points where segment p-q crosses the rectangle boundary,
+        // ordered along the segment (0, 1, or 2). A straight segment that
+        // merely passes through the box has both endpoints outside, so this
+        // catches crossings the endpoint test would miss.
+        segmentRectCrossings(p, q, rect) {
+            const dx = q[0] - p[0];
+            const dy = q[1] - p[1];
+            const ts = [];
+            if (dx !== 0) {
+                for (const x of [rect.x1, rect.x2]) {
+                    const t = (x - p[0]) / dx;
+                    if (t >= 0 && t <= 1) {
+                        const y = p[1] + t * dy;
+                        if (y >= rect.y1 && y <= rect.y2) ts.push(t);
+                    }
+                }
+            }
+            if (dy !== 0) {
+                for (const y of [rect.y1, rect.y2]) {
+                    const t = (y - p[1]) / dy;
+                    if (t >= 0 && t <= 1) {
+                        const x = p[0] + t * dx;
+                        if (x >= rect.x1 && x <= rect.x2) ts.push(t);
+                    }
+                }
+            }
+            ts.sort((a, b) => a - b);
+            const result = [];
+            for (const t of ts) {
+                // drop duplicates from hitting a rectangle corner
+                if (result.length && Math.abs(t - result[result.length - 1].t) < 1e-6)
+                    continue;
+                result.push({
+                    t,
+                    point: [Math.round(p[0] + t * dx), Math.round(p[1] + t * dy)],
+                });
+            }
+            return result;
+        },
+
+        // points where the baseline crosses the selection rectangle boundary,
+        // ordered along the baseline
+        baselineCrossings(baseline, rect) {
+            const crossings = [];
+            for (let i = 0; i < baseline.length - 1; i++) {
+                for (const c of this.segmentRectCrossings(baseline[i], baseline[i + 1], rect)) {
+                    crossings.push({ index: i, point: c.point });
+                }
+            }
+            return crossings;
+        },
+
+        removeConsecutiveDuplicates(points) {
+            return points.filter((pt, i) =>
+                i === 0 || pt[0] !== points[i - 1][0] || pt[1] !== points[i - 1][1]);
+        },
+
+        // cuts the baseline with the dragged selection rectangle: the part of
+        // the baseline inside the rectangle is removed. If that removes the
+        // middle of the line, it splits - this line keeps the left part, the
+        // right part becomes a new line with an empty transcription (same
+        // semantics as the segmentation canvas cut tool)
+        performCut(drag) {
+            const baseline = this.currentBaseline;
+            if (!baseline || baseline.length < 2) return;
+            const rect = {
+                x1: Math.min(drag.x1, drag.x2),
+                y1: Math.min(drag.y1, drag.y2),
+                x2: Math.max(drag.x1, drag.x2),
+                y2: Math.max(drag.y1, drag.y2),
+            };
+            const crossings = this.baselineCrossings(baseline, rect);
+            if (!crossings.length) return;
+            const first = crossings[0];
+            const last = crossings[crossings.length - 1];
+            let before = this.removeConsecutiveDuplicates(
+                [...baseline.slice(0, first.index + 1), first.point]);
+            let after = this.removeConsecutiveDuplicates(
+                [last.point, ...baseline.slice(last.index + 1)]);
+            // only keep the tails that actually lie outside the rectangle
+            if (this.pointInRect(baseline[0], rect)) before = null;
+            if (this.pointInRect(baseline[baseline.length - 1], rect)) after = null;
+            if (before && before.length < 2) before = null;
+            if (after && after.length < 2) after = null;
+            if (!before && !after) return;
+
+            // read the line now: the user may move to another one while saving
+            const line = this.line;
+            if (!(before && after)) {
+                this.saveBaseline(line, before || after).catch((err) => {
+                    this.reportBaselineFailure("cut the line", err);
+                });
+                return;
+            }
+            const pending = this.setPendingBaseline(line.pk, before);
+            let created = [];
+            this.$store.dispatch("lines/bulkCreate", {
+                lines: [{
+                    // no pk: the serializer rejects an explicit null
+                    baseline: after,
+                    region: line.region,
+                    type: line.type,
+                }],
+                transcription: this.selectedTranscription,
+            })
+                .then((lines) => {
+                    created = lines || [];
+                    return this.saveBaseline(line, before);
+                })
+                .then(() => {
+                    // only now show the new line in the segmentation panel, which
+                    // would keep it on its canvas if it had to be deleted again
+                    created.forEach((l) => this.$store.commit("lines/load", l.pk));
+                    return this.moveAfter(created[0], line);
+                })
+                .catch(async (err) => {
+                    this.clearPendingBaseline(pending);
+                    // do not leave the new right part on top of the unchanged line
+                    if (created.length) {
+                        try {
+                            await this.$store.dispatch(
+                                "lines/bulkDelete", created.map((l) => l.pk));
+                        } catch (deleteErr) {
+                            console.error("couldn't remove the new line", deleteErr);
+                        }
+                    }
+                    this.reportBaselineFailure("split the line", err);
+                });
         },
 
         isOverlayDragging() {
-            return this.dragPointIndex !== null;
+            return this.dragPointIndex !== null || !!this.cutDrag;
         },
 
         reframeIfPending() {
@@ -959,6 +1193,20 @@ export default Vue.extend({
             const scale = Math.min(10, Math.max(1, displayScale / this.baselineView.ratio));
             const pos = this.imageToExcerpt(anchor.x, anchor.y);
             this.zoom = { scale, x: cx - scale * pos.x, y: cy - scale * pos.y };
+        },
+
+        // a new line is appended to the page; without automatic ordering it
+        // would stay there, so put the right part of a split after the left one
+        async moveAfter(newLine, line) {
+            if (!newLine || this.$store.state.lines.autoOrder) return;
+            const order = line.order + 1;
+            if (!Number.isInteger(order) || newLine.order === order) return;
+            try {
+                await this.$store.dispatch("lines/move", [{ pk: newLine.pk, order }]);
+            } catch (err) {
+                // the split itself is saved
+                this.reportBaselineFailure("put the new line after this one", err);
+            }
         },
 
         // convert a mouse event to image-pixel coordinates
