@@ -278,7 +278,7 @@ import { mapActions, mapMutations, mapState } from "vuex";
 import { Dropdown as VDropdown } from "floating-vue";
 import { Recogito } from "@recogito/recogito-js";
 import { debounce, groupBy } from "lodash";
-import { BasePanel , AnnoPanel } from "../../src/editor/mixins.js";
+import { BasePanel , AnnoPanel, textPositionSelector } from "../../src/editor/mixins.js";
 import ChevronDownIcon from "./Icons/ChevronDownIcon/ChevronDownIcon.vue";
 import KeyboardIcon from "./Icons/KeyboardIcon/KeyboardIcon.vue";
 import LineOrderingIcon from "./Icons/LineOrderingIcon/LineOrderingIcon.vue";
@@ -638,9 +638,7 @@ export default {
 
             this.anno.on("createAnnotation", async function(annotation) {
                 annotation.taxonomy = this.currentTaxonomy;
-                let offsets = annotation.target.selector.find(
-                    (e) => e.type == "TextPositionSelector"
-                );
+                let offsets = textPositionSelector(annotation.target.selector);
                 let body = this.getAPITextAnnotationBody(annotation, offsets);
                 body.transcription = this.selectedTranscription;
                 const newAnno = await this.createTextAnnotation(body);
@@ -650,9 +648,7 @@ export default {
             }.bind(this));
 
             this.anno.on("updateAnnotation", function(annotation) {
-                let offsets = annotation.target.selector.find(
-                    (e) => e.type == "TextPositionSelector"
-                );
+                let offsets = textPositionSelector(annotation.target.selector);
                 let body = this.getAPITextAnnotationBody(annotation, offsets);
                 body.id = annotation.id;
                 this.updateTextAnnotation(body);
@@ -705,8 +701,9 @@ export default {
                 rangeBefore.setStart(this.$refs.contentContainer, 0);
                 rangeBefore.setEnd(range.startContainer, range.startOffset);
                 let quote = range.toString();
-                let oldStart = anno.target.selector.start;
-                let oldEnd = anno.target.selector.end;
+                let oldSelector = textPositionSelector(anno.target.selector);
+                let oldStart = oldSelector && oldSelector.start;
+                let oldEnd = oldSelector && oldSelector.end;
                 let start = rangeBefore.toString().length;
                 let end = start + quote.length;
                 anno.target.selector = {

@@ -161,6 +161,14 @@ var KeyValueWidget = function (args) {
     return container;
 };
 
+// A text annotation's selector is an array when recogito made it from a
+// selection, but a single object once it comes from the API (as_w3c) or
+// recalculateAnnotationSelectors(); calling .find() on the object threw and
+// the edit (e.g. a new comment) was never sent to the server.
+export function textPositionSelector(selector) {
+    return [].concat(selector).find((e) => e && e.type == "TextPositionSelector");
+}
+
 export var AnnoPanel = {
     // Base class for panels who integrate annotorious/recogito-js.
 
@@ -236,8 +244,12 @@ export var AnnoPanel = {
             return {
                 part: this.$store.state.parts.pk,
                 taxonomy: annotation.taxonomy ? annotation.taxonomy.pk : null,
+                // recogito marks the first comment "commenting" and every
+                // reply "replying"; the API keeps them all as comments
                 comments: [
-                    ...annotation.body.filter((e) => e.purpose == "commenting"),
+                    ...annotation.body.filter(
+                        (e) => e.purpose == "commenting" || e.purpose == "replying",
+                    ),
                 ].map((b) => b.value),
                 components: [
                     ...annotation.body.filter((e) =>
