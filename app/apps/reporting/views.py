@@ -1,16 +1,29 @@
 from collections import Counter, OrderedDict
 from datetime import date, timedelta
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.postgres.aggregates.general import StringAgg
 from django.core.paginator import Page, Paginator
-from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, Q, Sum
+from django.db.models import (
+    Avg,
+    BigIntegerField,
+    Count,
+    DurationField,
+    ExpressionWrapper,
+    F,
+    OuterRef,
+    Q,
+    Subquery,
+    Sum,
+)
+from django.db.models.functions import Coalesce
 from django.utils.functional import cached_property
 from django.views.generic import DetailView, ListView
 from django.views.generic.base import TemplateView
 
-from core.models import Document, LineTranscription, Project
+from core.models import Document, DocumentPart, LineTranscription, OcrModel, Project
 from reporting.models import TaskReport
 from users.models import User
 
@@ -89,16 +102,73 @@ class QuotasLeaderboard(LoginRequiredMixin, TemplateView):
     template_name = "reporting/quotas_leaderboard.html"
     paginate_by = 20
 
-    def get_context_data(self, *args, **kwargs):
-        context = super().get_context_data(*args, **kwargs)
-        context['enforce_quotas'] = not settings.DISABLE_QUOTAS
+    # ?sort=<key> ascending, ?sort=-<key> descending: key -> annotation
+    SORT_FIELDS = {
+        'id': 'id',
+        'username': 'username',
+        'disk': 'disk_usage',
+        'cpu': 'last_week_cpu_usage',
+        'gpu': 'last_week_gpu_usage',
+        'tasks': 'total_tasks',
+        'runtime': 'total_runtime',
+        'week_tasks': 'last_week_tasks',
+        'week_runtime': 'last_week_runtime',
+        'day_tasks': 'last_day_tasks',
+        'day_runtime': 'last_day_runtime',
+    }
+    # first click on these sorts ascending, on the others (numbers) descending
+    ASCENDING_FIRST = ('id', 'username')
+    DEFAULT_SORT = '-runtime'
 
-        try:
-            page = int(self.request.GET.get('page', '1'))
-        except ValueError:
-            page = 1
-        offset = (page - 1) * self.paginate_by
+    def get_sort(self):
+        sort = self.request.GET.get('sort', self.DEFAULT_SORT)
+        if sort.lstrip('-') not in self.SORT_FIELDS:
+            sort = self.DEFAULT_SORT
+        return sort
 
+    def get_search(self):
+        return self.request.GET.get('q', '').strip()
+
+    def filter_users(self, qs, search):
+        if not search:
+            return qs
+        match = (Q(username__icontains=search) | Q(email__icontains=search)
+                 | Q(first_name__icontains=search) | Q(last_name__icontains=search))
+        if search.isdigit():
+            match |= Q(pk=int(search))
+        return qs.filter(match)
+
+    def sort_links(self, sort, search):
+        """For each sortable column: the link that sorts by it (flipping the
+        direction when it is already the sort) and the arrow to show."""
+        key, descending = sort.lstrip('-'), sort.startswith('-')
+        links = {}
+        for column in self.SORT_FIELDS:
+            if column == key:
+                next_sort = column if descending else '-' + column
+                arrow = '▼' if descending else '▲'
+            else:
+                next_sort = column if column in self.ASCENDING_FIRST else '-' + column
+                arrow = ''
+            params = {'sort': next_sort}
+            if search:
+                params['q'] = search
+            links[column] = {'url': '?' + urlencode(params), 'arrow': arrow}
+        return links
+
+    @staticmethod
+    def disk_usage():
+        """Size of the models and images a user owns, one subquery each."""
+        models_size = (OcrModel.objects.filter(owner=OuterRef('pk')).order_by()
+                       .values('owner').annotate(size=Sum('file_size')).values('size'))
+        images_size = (DocumentPart.objects.filter(document__owner=OuterRef('pk')).order_by()
+                       .values('document__owner').annotate(size=Sum('image_file_size')).values('size'))
+        return (Coalesce(Subquery(models_size), 0, output_field=BigIntegerField())
+                + Coalesce(Subquery(images_size), 0, output_field=BigIntegerField()))
+
+    @staticmethod
+    def with_tasks(qs):
+        """Task counts, runtimes and CPU / GPU costs: total, last week, last day."""
         today = date.today()
         filter_last_week = Q(taskreport__started_at__gte=today - timedelta(days=7))
         filter_last_day = Q(taskreport__started_at__gte=today - timedelta(days=1))
@@ -106,34 +176,61 @@ class QuotasLeaderboard(LoginRequiredMixin, TemplateView):
             F('taskreport__done_at') - F('taskreport__started_at'),
             output_field=DurationField()
         )
-
-        qs = User.objects.all()
-        results = list(
-            qs.annotate(
-                total_cpu_usage=Sum('taskreport__cpu_cost'),
-                total_gpu_usage=Sum('taskreport__gpu_cost'),
-                last_week_cpu_usage=Sum('taskreport__cpu_cost', filter=filter_last_week),
-                last_week_gpu_usage=Sum('taskreport__gpu_cost', filter=filter_last_week),
-                total_tasks=Count('taskreport'),
-                total_runtime=Sum(runtime),
-                last_week_tasks=Count('taskreport', filter=filter_last_week),
-                last_week_runtime=Sum(runtime, filter=filter_last_week),
-                last_day_tasks=Count('taskreport', filter=filter_last_day),
-                last_day_runtime=Sum(runtime, filter=filter_last_day)
-            ).order_by(F('total_runtime').desc(nulls_last=True))[offset:offset + self.paginate_by]
+        return qs.annotate(
+            total_cpu_usage=Sum('taskreport__cpu_cost'),
+            total_gpu_usage=Sum('taskreport__gpu_cost'),
+            last_week_cpu_usage=Sum('taskreport__cpu_cost', filter=filter_last_week),
+            last_week_gpu_usage=Sum('taskreport__gpu_cost', filter=filter_last_week),
+            total_tasks=Count('taskreport'),
+            total_runtime=Sum(runtime),
+            last_week_tasks=Count('taskreport', filter=filter_last_week),
+            last_week_runtime=Sum(runtime, filter=filter_last_week),
+            last_day_tasks=Count('taskreport', filter=filter_last_day),
+            last_day_runtime=Sum(runtime, filter=filter_last_day),
         )
-        disk_usages_left = dict(qs.values('id').annotate(disk_usage=Sum('ocrmodel__file_size')).values_list('id', 'disk_usage'))
-        disk_usages_right = dict(qs.values('id').annotate(disk_usage=Sum('document__parts__image_file_size')).values_list('id', 'disk_usage'))
 
+    def get_context_data(self, *args, **kwargs):
+        context = super().get_context_data(*args, **kwargs)
+        context['enforce_quotas'] = not settings.DISABLE_QUOTAS
+
+        sort, search = self.get_sort(), self.get_search()
+        context['sort'] = sort
+        context['search'] = search
+        context['sorting'] = self.sort_links(sort, search)
+
+        qs = self.filter_users(User.objects.all(), search)
+
+        # Pagination: clamp the page before computing the offset
+        paginator = CustomPaginator([], self.paginate_by, total=qs.count())
+        try:
+            page = int(self.request.GET.get('page', '1'))
+        except ValueError:
+            page = 1
+        page = min(max(page, 1), paginator.num_pages)
+        offset = (page - 1) * self.paginate_by
+
+        field = F(self.SORT_FIELDS[sort.lstrip('-')])
+        order = (field.desc(nulls_last=True) if sort.startswith('-') else field.asc(nulls_last=True), 'id')
+
+        if sort.lstrip('-') == 'disk':
+            # pick the page by disk usage first, then aggregate its tasks
+            page_ids = list(qs.annotate(disk_usage=self.disk_usage()).order_by(*order)
+                            .values_list('id', flat=True)[offset:offset + self.paginate_by])
+            results = sorted(self.with_tasks(qs.filter(pk__in=page_ids)),
+                             key=lambda user: page_ids.index(user.id))
+        else:
+            results = list(self.with_tasks(qs).order_by(*order)[offset:offset + self.paginate_by])
+
+        # disk usage of the page's users only. Kept out of the aggregated query:
+        # Django would add it to the GROUP BY, and Postgres would then run its
+        # subqueries for every task report row instead of once per user.
+        disk_usages = dict(User.objects.filter(pk__in=[user.id for user in results])
+                           .annotate(disk_usage=self.disk_usage())
+                           .values_list('id', 'disk_usage'))
         for user in results:
-            user.disk_usage = (disk_usages_left[user.id] or 0) + (disk_usages_right[user.id] or 0)
+            user.disk_usage = disk_usages[user.id]
 
-        # Pagination
-        paginator = CustomPaginator(results, self.paginate_by, total=qs.count())
-
-        if page > paginator.num_pages:
-            page = paginator.num_pages
-
+        paginator.object_list = results
         context['page_obj'] = paginator.page(page)
         context['is_paginated'] = paginator.num_pages > 1
 

@@ -55,7 +55,7 @@ tests:
 
   script:
     - pip install -r app/requirements.txt
-    - python app/manage.py test -v 2 users api versioning imports core escriptorium
+    - python app/manage.py test -v 2 users api versioning imports core escriptorium reporting
 
 js-tests:
   stage: test

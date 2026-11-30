@@ -3,6 +3,17 @@
 
 {% block body %}
 <h1>{% trans 'Leaderboard' %}</h1>
+<form method="get" class="form-inline mb-3" role="search">
+  <input type="hidden" name="sort" value="{{ sort }}">
+  <input type="search" name="q" value="{{ search }}" class="form-control mr-2" style="min-width: 22rem"
+         placeholder="{% trans 'Username, email, name or user ID' %}"
+         aria-label="{% trans 'Search users' %}">
+  <button type="submit" class="btn btn-primary mr-2">{% trans "Search" %}</button>
+  {% if search %}
+  <a href="?sort={{ sort|urlencode }}" class="btn btn-link">{% trans "Clear" %}</a>
+  <span class="text-muted">{% blocktrans count counter=page_obj.paginator.count %}{{ counter }} user{% plural %}{{ counter }} users{% endblocktrans %}</span>
+  {% endif %}
+</form>
 <div>
   <table class="table table-hover">
     <tr>
@@ -18,17 +29,17 @@
       </th>
     </tr>
     <tr>
-      <th>{% trans "User ID" %}</th>
-      <th>{% trans "Username" %}</th>
-      <th>{% trans "Disk usage" %}</th>
-      <th>{% trans "CPU usage" %}</th>
-      <th>{% trans "GPU usage" %}</th>
-      <th>{% trans "No. of tasks" %}</th>
-      <th>{% trans "Runtime" %}</th>
-      <th>{% trans "No. of tasks" %}</th>
-      <th>{% trans "Runtime" %}</th>
-      <th>{% trans "No. of tasks" %}</th>
-      <th>{% trans "Runtime" %}</th>
+      <th><a href="{{ sorting.id.url }}">{% trans "User ID" %}</a> {{ sorting.id.arrow }}</th>
+      <th><a href="{{ sorting.username.url }}">{% trans "Username" %}</a> {{ sorting.username.arrow }}</th>
+      <th><a href="{{ sorting.disk.url }}">{% trans "Disk usage" %}</a> {{ sorting.disk.arrow }}</th>
+      <th><a href="{{ sorting.cpu.url }}" title="{% trans 'Sort by last week' %}">{% trans "CPU usage" %}</a> {{ sorting.cpu.arrow }}</th>
+      <th><a href="{{ sorting.gpu.url }}" title="{% trans 'Sort by last week' %}">{% trans "GPU usage" %}</a> {{ sorting.gpu.arrow }}</th>
+      <th><a href="{{ sorting.tasks.url }}">{% trans "No. of tasks" %}</a> {{ sorting.tasks.arrow }}</th>
+      <th><a href="{{ sorting.runtime.url }}">{% trans "Runtime" %}</a> {{ sorting.runtime.arrow }}</th>
+      <th><a href="{{ sorting.week_tasks.url }}">{% trans "No. of tasks" %}</a> {{ sorting.week_tasks.arrow }}</th>
+      <th><a href="{{ sorting.week_runtime.url }}">{% trans "Runtime" %}</a> {{ sorting.week_runtime.arrow }}</th>
+      <th><a href="{{ sorting.day_tasks.url }}">{% trans "No. of tasks" %}</a> {{ sorting.day_tasks.arrow }}</th>
+      <th><a href="{{ sorting.day_runtime.url }}">{% trans "Runtime" %}</a> {{ sorting.day_runtime.arrow }}</th>
     </tr>
     {% for user in page_obj %}
     <tr>
@@ -58,6 +69,8 @@
       <td>{{ user.last_day_tasks }}</td>
       <td>{{ user.last_day_runtime|format_timedelta }}</td>
     </tr>
+    {% empty %}
+    <tr><td colspan="11" class="text-center text-muted">{% trans "No user matches this search." %}</td></tr>
     {% endfor %}
   </table>
 
