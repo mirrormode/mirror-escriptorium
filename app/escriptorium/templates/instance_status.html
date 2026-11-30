@@ -30,7 +30,7 @@
   <small class="text-muted">
     eScriptorium {{ status.versions.escriptorium }}
     {% if status.versions.kraken %}· Kraken {{ status.versions.kraken }}{% endif %}
-    · {% trans "collected at" %} {{ status.collected_at }}
+    · {% trans "collected at" %} {{ collected_at|date:"Y-m-d H:i:s T" }}
     · {% trans "refreshed every 30 s" %}
   </small>
 </div>

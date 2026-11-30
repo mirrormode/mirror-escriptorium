@@ -21,6 +21,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import connections
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
@@ -102,7 +103,11 @@ def instance_status(request):
     if not request.user.is_superuser:
         raise PermissionDenied
     from escriptorium.status import get_status
-    return render(request, 'instance_status.html', {'status': get_status()})
+    status = get_status()
+    return render(request, 'instance_status.html', {
+        'status': status,
+        'collected_at': parse_datetime(status['collected_at']),
+    })
 
 
 @require_safe
