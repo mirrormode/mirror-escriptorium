@@ -177,6 +177,11 @@
                                 <span>Leaderboard</span>
                             </a>
                         </li>
+                        <li v-if="isSuperuser">
+                            <a href="/instance/status/">
+                                <span>Instance Status</span>
+                            </a>
+                        </li>
                         <li v-if="isStaff">
                             <a href="/admin/">
                                 <span>Site Administration</span>
@@ -266,6 +271,7 @@ export default {
             canInvite: (state) => state.user.canInvite,
             canTrain: (state) => state.user.canTrain,
             isStaff: (state) => state.user.isStaff,
+            isSuperuser: (state) => state.user.isSuperuser,
         }),
         location() {
             // helper to access window object from within template
@@ -273,7 +279,7 @@ export default {
         },
         profilePages() {
             // pages that will trigger the "profile" button to be in the active state
-            return ["/profile/", "/password_change/", "/invite/", "/quotas/instance/"];
+            return ["/profile/", "/password_change/", "/invite/", "/quotas/instance/", "/instance/status/"];
         },
     },
     mounted() {

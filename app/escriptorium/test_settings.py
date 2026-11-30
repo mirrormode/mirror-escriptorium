@@ -3,11 +3,14 @@ import os.path
 import celery.app.trace
 from celery import signals
 
+from escriptorium import settings
 from reporting.tasks import create_task_reporting
 
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
 REDIS_DB = 1
+# keep the tests' activity out of the instance status of a dev stack sharing this Redis
+INSTANCE_STATUS = {**settings.INSTANCE_STATUS, 'redis_prefix': 'test-status:'}
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEDIA_ROOT = os.path.join(BASE_DIR, 'test_media')

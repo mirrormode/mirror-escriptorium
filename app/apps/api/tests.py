@@ -106,12 +106,20 @@ class UserViewSetTestCase(CoreFactoryTestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["pk"], self.user.pk)
         self.assertEqual(resp.json()["is_staff"], False)
+        self.assertEqual(resp.json()["is_superuser"], False)
 
         # should correctly respond for an admin user is_staff=True
         self.client.force_login(self.admin)
         resp = self.client.get(uri)
         self.assertEqual(resp.json()["pk"], self.admin.pk)
         self.assertEqual(resp.json()["is_staff"], True)
+        self.assertEqual(resp.json()["is_superuser"], False)
+
+        # and for a superuser (the front shows the instance status link)
+        superuser = self.factory.make_user(is_staff=True, is_superuser=True)
+        self.client.force_login(superuser)
+        resp = self.client.get(uri)
+        self.assertEqual(resp.json()["is_superuser"], True)
 
 
 class DocumentViewSetTestCase(CoreFactoryTestCase):

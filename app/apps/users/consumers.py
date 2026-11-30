@@ -5,6 +5,8 @@ from asgiref.sync import async_to_sync
 from channels.generic.websocket import WebsocketConsumer
 from channels.layers import get_channel_layer
 
+from escriptorium.status import record_websocket
+
 logger = logging.getLogger(__name__)
 
 
@@ -70,9 +72,11 @@ class NotificationConsumer(WebsocketConsumer):
                 get_group_name(self.scope['user'].pk),
                 self.channel_name)
             self.accept()
+            record_websocket(self.scope['user'].pk, self.channel_name, connected=True)
 
     def disconnect(self, close_code):
         if self.scope['user'].is_authenticated:
+            record_websocket(self.scope['user'].pk, self.channel_name, connected=False)
             async_to_sync(self.channel_layer.group_discard)(
                 get_group_name(self.scope['user'].pk),
                 self.channel_name)

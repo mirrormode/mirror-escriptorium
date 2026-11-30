@@ -269,4 +269,5 @@ export const currentUser = {
     date_joined: "2022-03-14T14:51:34.427131Z",
     last_login: "2023-06-14T19:58:49.660611Z",
     is_staff: true,
+    is_superuser: true,
 };

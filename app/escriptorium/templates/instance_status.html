@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% load i18n timedelta %}
+
+{% block head_title %}{% trans "Instance status" %}{% endblock %}
+
+{% block extrastyle %}
+<meta http-equiv="refresh" content="30">
+<style>
+  .st { display: inline-block; min-width: 5.5em; text-align: center; }
+  .st-ok { background: #28a745; color: #fff; }
+  .st-info { background: #6c757d; color: #fff; }
+  .st-warning { background: #ffc107; color: #212529; }
+  .st-error { background: #dc3545; color: #fff; }
+  .status-banner.st-ok { border-left: .5rem solid #28a745; }
+  .status-banner.st-warning { border-left: .5rem solid #ffc107; }
+  .status-banner.st-error { border-left: .5rem solid #dc3545; }
+  .status-banner { background: none; color: inherit; }
+  .status-card { margin-bottom: 1rem; }
+  .status-card td, .status-card th { padding: .3rem .5rem; }
+</style>
+{% endblock %}
+
+{% block body %}
+{% with sections=status.sections %}
+<div class="status-banner st-{{ status.status }} p-3 mb-3">
+  <h1 class="h3 mb-1">
+    {% trans "Instance status" %}
+    <span class="badge st st-{{ status.status }}">{{ status.status|upper }}</span>
+  </h1>
+  <small class="text-muted">
+    eScriptorium {{ status.versions.escriptorium }}
+    {% if status.versions.kraken %}· Kraken {{ status.versions.kraken }}{% endif %}
+    · {% trans "collected at" %} {{ collected_at|date:"Y-m-d H:i:s T" }}
+    · {% trans "refreshed every 30 s" %}
+  </small>
+</div>
+
+<div class="row">
+
+  {# --- Backing services --- #}
+  <div class="col-lg-6">
+  <div class="card status-card">
+    <div class="card-header">
+      {% trans "Backing services" %}
+      <span class="badge st st-{{ sections.services.status }} float-right">{{ sections.services.status }}</span>
+    </div>
+    <div class="card-body p-2">
+    {% if sections.services.error %}
+      <p class="text-danger mb-0">{{ sections.services.error }}</p>
+    {% else %}
+      <table class="table table-sm mb-0">
+      {% for name, check in sections.services.checks.items %}
+        <tr>
+          <td>{{ name }}</td>
+          <td><span class="badge st st-{{ check.status }}">{{ check.status }}</span></td>
+          <td>
+            {% if check.error %}<span class="text-danger">{{ check.error }}</span>
+            {% elif check.ms is not None %}{{ check.ms }} ms
+            {% elif check.pending_count %}{{ check.pending_count }} {% trans "pending" %}: {{ check.pending|join:", " }}
+            {% elif name == "migrations" %}{% trans "none pending" %}{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </table>
+    {% endif %}
+    </div>
+  </div>
+  </div>
+
+  {# --- Users --- #}
+  <div class="col-lg-6">
+  <div class="card status-card">
+    <div class="card-header">
+      {% trans "Users and load" %}
+      <span class="badge st st-{{ sections.users.status }} float-right">{{ sections.users.status }}</span>
+    </div>
+    <div class="card-body p-2">
+    {% if sections.users.error %}
+      <p class="text-danger mb-0">{{ sections.users.error }}</p>
+    {% else %}
+      <table class="table table-sm mb-0">
+        <tr>
+          <th>{% trans "Active users" %}</th>
+          <td>{% for window, count in sections.users.active_users.items %}<strong>{{ count }}</strong> <small class="text-muted">({{ window }})</small>{% if not forloop.last %} · {% endif %}{% endfor %}</td>
+        </tr>
+        <tr>
+          <th>{% trans "Open pages" %}</th>
+          <td><strong>{{ sections.users.open_pages }}</strong> <small class="text-muted">({% blocktrans count users=sections.users.open_pages_users %}{{ users }} user{% plural %}{{ users }} users{% endblocktrans %})</small></td>
+        </tr>
+        <tr><th>{% trans "Logins, last 24 h" %}</th><td>{{ sections.users.logins_24h }}</td></tr>
+        <tr><th>{% trans "New accounts, last 7 days" %}</th><td>{{ sections.users.new_accounts_7d }}</td></tr>
+      </table>
+    {% endif %}
+    </div>
+  </div>
+  </div>
+
+  {# --- Celery --- #}
+  <div class="col-lg-6">
+  <div class="card status-card">
+    <div class="card-header">
+      {% trans "Task queues and workers" %}
+      <span class="badge st st-{{ sections.celery.status }} float-right">{{ sections.celery.status }}</span>
+    </div>
+    <div class="card-body p-2">
+    {% if sections.celery.error %}
+      <p class="text-danger mb-0">{{ sections.celery.error }}</p>
+    {% else %}
+      <table class="table table-sm">
+        <tr><th>{% trans "Queue" %}</th><th></th><th>{% trans "Waiting" %}</th><th>{% trans "Running" %}</th><th>{% trans "Workers" %}</th></tr>
+      {% for name, queue in sections.celery.queues.items %}
+        <tr>
+          <td>{{ name }}</td>
+          <td><span class="badge st st-{{ queue.status }}">{{ queue.status }}</span></td>
+          <td>{{ queue.waiting }}</td>
+          <td>{{ queue.running }}</td>
+          <td>{{ queue.workers }}</td>
+        </tr>
+      {% endfor %}
+      </table>
+      {% if sections.celery.workers %}
+      <table class="table table-sm mb-0">
+        <tr><th>{% trans "Worker" %}</th><th>{% trans "Queues" %}</th><th>{% trans "Running" %}</th></tr>
+        {% for name, worker in sections.celery.workers.items %}
+        <tr><td><small>{{ name }}</small></td><td><small>{{ worker.queues|join:", " }}</small></td><td>{{ worker.running }}</td></tr>
+        {% endfor %}
+      </table>
+      {% else %}
+      <p class="text-danger mb-0">{% trans "No worker answered." %}</p>
+      {% endif %}
+    {% endif %}
+    </div>
+  </div>
+  </div>
+
+  {# --- Storage --- #}
+  <div class="col-lg-6">
+  <div class="card status-card">
+    <div class="card-header">
+      {% trans "Storage" %}
+      <span class="badge st st-{{ sections.storage.status }} float-right">{{ sections.storage.status }}</span>
+    </div>
+    <div class="card-body p-2">
+    {% if sections.storage.error %}
+      <p class="text-danger mb-0">{{ sections.storage.error }}</p>
+    {% else %}
+      <table class="table table-sm mb-0">
+        <tr>
+          <th>{% trans "Media storage" %}</th>
+          <td><span class="badge st st-{{ sections.storage.media.status }}">{{ sections.storage.media.used_percent }} %</span></td>
+          <td>{{ sections.storage.media.free|filesizeformat }} {% trans "free of" %} {{ sections.storage.media.total|filesizeformat }}</td>
+        </tr>
+        {% if sections.storage.database_size %}
+        <tr><th>{% trans "Database" %}</th><td></td><td>{{ sections.storage.database_size|filesizeformat }}</td></tr>
+        {% endif %}
+      </table>
+    {% endif %}
+    </div>
+  </div>
+  </div>
+
+  {# --- Tasks --- #}
+  <div class="col-12">
+  <div class="card status-card">
+    <div class="card-header">
+      {% trans "Tasks" %}
+      <span class="badge st st-{{ sections.tasks.status }} float-right">{{ sections.tasks.status }}</span>
+    </div>
+    <div class="card-body p-2">
+    {% with tasks=sections.tasks %}
+    {% if tasks.error %}
+      <p class="text-danger mb-0">{{ tasks.error }}</p>
+    {% else %}
+      <p>
+        <strong>{{ tasks.queued }}</strong> {% trans "queued" %} ·
+        <strong>{{ tasks.running }}</strong> {% trans "running" %} ·
+        {% trans "last hour" %}: {{ tasks.finished_1h }} {% trans "finished" %}, {{ tasks.crashed_1h }} {% trans "crashed" %}, {{ tasks.canceled_1h }} {% trans "canceled" %}
+        ({% trans "crash rate" %} {% widthratio tasks.crash_rate_1h 1 100 %} %) ·
+        {% trans "last 24 h" %}: {{ tasks.finished_24h }} {% trans "finished" %}, {{ tasks.crashed_24h }} {% trans "crashed" %}, {{ tasks.canceled_24h }} {% trans "canceled" %}
+        {% if tasks.stale %}· <span class="text-muted" title="{% trans 'Queued or running reports older than the window, probably left behind by a worker that stopped' %}">{{ tasks.stale }} {% trans "stale reports" %}</span>{% endif %}
+      </p>
+      {% if tasks.pending %}
+      <table class="table table-sm">
+        <tr><th>{% trans "Task" %}</th><th>{% trans "Queue" %}</th><th></th><th>{% trans "Queued" %}</th><th>{% trans "Oldest queued" %}</th><th>{% trans "Running" %}</th><th>{% trans "Longest running" %}</th></tr>
+        {% for row in tasks.pending %}
+        <tr>
+          <td><small>{{ row.method|default:"?" }}</small></td>
+          <td>{{ row.queue }}</td>
+          <td><span class="badge st st-{{ row.status }}">{{ row.status }}</span></td>
+          <td>{{ row.queued }}</td>
+          <td>{{ row.oldest_queued_s|format_seconds }}</td>
+          <td>{{ row.running }}</td>
+          <td>{{ row.longest_running_s|format_seconds }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+      {% if tasks.last_crashes %}
+      <h6>{% trans "Last crashes (24 h)" %}</h6>
+      <table class="table table-sm mb-0">
+        {% for crash in tasks.last_crashes %}
+        <tr>
+          <td><a href="{% url 'admin:reporting_taskreport_change' crash.id %}">{{ crash.label|truncatechars:60 }}</a></td>
+          <td><small>{{ crash.method }}</small></td>
+          <td><small>{{ crash.done_at|date:"Y-m-d H:i" }}</small></td>
+          <td><small class="text-danger">{{ crash.error }}</small></td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+    {% endif %}
+    {% endwith %}
+    </div>
+  </div>
+  </div>
+
+</div>
+<p class="text-muted small">
+  {% trans "Same data as JSON:" %} <a href="{% url 'instance-status-json' %}">{% url 'instance-status-json' %}</a>
+</p>
+{% endwith %}
+{% endblock %}

@@ -28,6 +28,7 @@ const state = () => ({
      */
     groups: [],
     isStaff: false,
+    isSuperuser: false,
     segmentationModels: [],
     recognitionModels: [],
     username: "",
@@ -42,6 +43,7 @@ const actions = {
             commit("setCanInvite", data.can_invite);
             commit("setCanTrain", data.can_train);
             commit("setIsStaff", data.is_staff);
+            commit("setIsSuperuser", data.is_superuser);
             commit("setFirstName", data.first_name);
             commit("setUsername", data.username);
         } catch (error) {
@@ -114,6 +116,9 @@ const mutations = {
     },
     setIsStaff(state, isStaff) {
         state.isStaff = isStaff;
+    },
+    setIsSuperuser(state, isSuperuser) {
+        state.isSuperuser = isSuperuser;
     },
     setRecognitionModels(state, models) {
         state.recognitionModels = models;
