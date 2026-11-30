@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django import template
 
 register = template.Library()
@@ -30,3 +32,12 @@ def format_timedelta(td):
         formatted += f" {int(seconds)}s"
 
     return formatted
+
+
+@register.filter()
+def format_seconds(seconds):
+    if seconds is None:
+        return "Ø"
+    if seconds < 1:
+        return "0s"
+    return format_timedelta(timedelta(seconds=seconds)).strip()

@@ -7,10 +7,20 @@ serve a request, and is what the docker-compose healthchecks poll.
 `health_ready` is a readiness probe that actually exercises the backing
 services. It is restricted to internal callers in nginx.conf, since it reports
 on the state of our dependencies.
+
+`instance_status` and `instance_status_json` show superusers whether the
+instance works properly (see status.py); the JSON one also answers an external
+monitor holding INSTANCE_STATUS_TOKEN.
 """
+import hmac
+
+from django.conf import settings
+from django.contrib.auth.views import redirect_to_login
 from django.core.cache import cache
+from django.core.exceptions import PermissionDenied
 from django.db import connections
 from django.http import JsonResponse
+from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
@@ -75,3 +85,31 @@ def health_ready(request):
         'status': 'ok' if healthy else 'error',
         'checks': results,
     }, status=200 if healthy else 503)
+
+
+def has_status_token(request):
+    token = settings.INSTANCE_STATUS_TOKEN
+    header = request.headers.get('Authorization', '')
+    return bool(token) and header.startswith('Bearer ') and hmac.compare_digest(
+        header[len('Bearer '):].encode(), token.encode())
+
+
+@require_safe
+@never_cache
+def instance_status(request):
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    from escriptorium.status import get_status
+    return render(request, 'instance_status.html', {'status': get_status()})
+
+
+@require_safe
+@never_cache
+def instance_status_json(request):
+    if not (request.user.is_superuser or has_status_token(request)):
+        return JsonResponse({'detail': 'superuser or status token required'}, status=403)
+    from escriptorium.status import ERROR, get_status
+    status = get_status()
+    return JsonResponse(status, status=503 if status['status'] == ERROR else 200)

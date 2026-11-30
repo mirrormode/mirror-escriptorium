@@ -25,6 +25,8 @@ urlpatterns = [
     # no trailing slash: APPEND_SLASH would otherwise redirect the probes
     path('health', views.health, name='health'),
     path('health/ready', views.health_ready, name='health-ready'),
+    path('instance/status/', views.instance_status, name='instance-status'),
+    path('instance/status.json', views.instance_status_json, name='instance-status-json'),
     path('admin/', admin.site.urls),
     path('', include('core.urls')),
     path('', include('imports.urls')),

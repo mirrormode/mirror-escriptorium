@@ -42,3 +42,20 @@ class AccountExpiryMiddleware:
             return render(request, 'users/account_expired.html', status=403)
 
         return self.get_response(request)
+
+
+class ActiveUserMiddleware:
+    """Records the last request time of each authenticated user in Redis, for
+    the instance status page (escriptorium.status). One Redis write per
+    request, nothing in the database; a Redis failure is ignored."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        user = getattr(request, 'user', None)
+        if user is not None and user.is_authenticated:
+            from escriptorium.status import record_user_activity
+            record_user_activity(user.pk)
+        return response
