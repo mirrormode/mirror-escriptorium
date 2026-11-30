@@ -126,8 +126,8 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ('pk', 'is_active',
                   'username', 'email', 'first_name', 'last_name',
-                  'date_joined', 'last_login', 'is_staff', 'can_invite', 'can_train')
-        read_only_fields = ('date_joined', 'last_login', 'is_staff', 'can_invite', 'can_train')
+                  'date_joined', 'last_login', 'is_staff', 'is_superuser', 'can_invite', 'can_train')
+        read_only_fields = ('date_joined', 'last_login', 'is_staff', 'is_superuser', 'can_invite', 'can_train')
 
     def get_can_invite(self, user):
         return user.has_perms(['users.can_invite'])
