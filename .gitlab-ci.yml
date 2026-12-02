@@ -3,6 +3,10 @@ stages:
   - build
   - deploy
 
+default:
+  # a newer push to the same branch cancels this pipeline
+  interruptible: true
+
 lint:
   image: python:3.12
   stage: test
@@ -12,6 +16,18 @@ lint:
     - if: '$LANDING == null'
       when: on_success
     - when: never
+
+  variables:
+    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+    PRE_COMMIT_HOME: "$CI_PROJECT_DIR/.cache/pre-commit"
+
+  cache:
+    key:
+      files:
+        - .pre-commit-config.yaml
+    paths:
+      - .cache/pip
+      - .cache/pre-commit
 
   before_script:
     - pip install pre-commit
@@ -66,14 +82,17 @@ js-tests:
       when: on_success
     - when: never
 
-  cache:
-    key: "$CI_COMMIT_REF_SLUG-npm"
+  cache: &npm-cache
+    key:
+      prefix: npm
+      files:
+        - front/package-lock.json
     paths:
-      - front/node_modules/
+      - front/.npm/
 
   before_script:
     - cd front
-    - npm ci
+    - npm ci --cache .npm --prefer-offline --no-audit --no-fund
 
   script:
     - npm test
@@ -88,6 +107,8 @@ build:
       when: on_success
     - when: never
 
+  cache: *npm-cache
+
   artifacts:
     paths:
       - front/dist
@@ -95,19 +116,16 @@ build:
 
   before_script:
     - cd front
-    - npm ci
+    - npm ci --cache .npm --prefer-offline --no-audit --no-fund
 
   script:
     - npm run production
 
 .docker-build:
   stage: build
+  # nothing to wait for: the image doesn't use the other jobs' output
+  needs: []
   image: docker:24.0.7
-  rules:
-    # skip when building gitlab pages
-    - if: '$LANDING == null'
-      when: on_success
-    - when: never
 
   services:
     - docker:24.0.7-dind
@@ -120,9 +138,25 @@ docker-build-app:
   extends: .docker-build
   rules:
     # skip when building gitlab pages
-    - if: '$LANDING == null'
+    - if: '$LANDING != null'
+      when: never
+    # always on tags and the main branches: these are the images we publish
+    - if: '$CI_COMMIT_TAG || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "master"'
       when: on_success
-    - when: never
+    # elsewhere only when something the image is built from changed: pulling
+    # the base image alone takes most of the job
+    - changes:
+        paths:
+        - Dockerfile
+        - .dockerignore
+        - ci/**/*
+        - app/requirements.txt
+        - app/entrypoint.sh
+        - app/uwsgi.ini
+        - front/package.json
+        - front/package-lock.json
+        - front/webpack*.js
+      when: on_success
   script:
     - ci/build.sh app
 
@@ -130,9 +164,18 @@ docker-build-exim:
   extends: .docker-build
   rules:
     # skip when building gitlab pages
-    - if: '$LANDING == null'
+    - if: '$LANDING != null'
+      when: never
+    # always on tags and the main branches: these are the images we publish
+    - if: '$CI_COMMIT_TAG || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "master"'
       when: on_success
-    - when: never
+    # elsewhere only when something the image is built from changed: pulling
+    # the base image alone takes most of the job
+    - changes:
+        paths:
+        - exim/**/*
+        - ci/**/*
+      when: on_success
   script:
     - ci/build.sh exim
 
@@ -140,9 +183,18 @@ docker-build-nginx:
   extends: .docker-build
   rules:
     # skip when building gitlab pages
-    - if: '$LANDING == null'
+    - if: '$LANDING != null'
+      when: never
+    # always on tags and the main branches: these are the images we publish
+    - if: '$CI_COMMIT_TAG || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "master"'
       when: on_success
-    - when: never
+    # elsewhere only when something the image is built from changed: pulling
+    # the base image alone takes most of the job
+    - changes:
+        paths:
+        - nginx/**/*
+        - ci/**/*
+      when: on_success
   script:
     - ci/build.sh nginx
 
