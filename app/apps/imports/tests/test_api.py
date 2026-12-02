@@ -683,7 +683,9 @@ class DocumentExportTestCase(CoreFactoryTestCase):
         all_parts = list(self.trans.document.parts.all())
 
         short_page, long_page = all_parts[2], all_parts[-1]  # 4 and 22 lines
-        self.export_alto([short_page])  # warm up the one-time lookups
+        # warm up the one-time lookups with both, then compare
+        self.export_alto([short_page])
+        self.export_alto([long_page])
         self.assertEqual(self.export_alto([long_page]), self.export_alto([short_page]))
 
         Download.objects.all().delete()
