@@ -1747,8 +1747,11 @@ class LineTranscriptionViewSet(DocumentPermissionMixin, ModelViewSet):
             target = layers.filter(name=target_name).first()
             if target is None:
                 try:
-                    target = Transcription.objects.create(
-                        name=target_name, document=self.document)
+                    # a savepoint, so the failed insert doesn't break an
+                    # enclosing transaction
+                    with transaction.atomic():
+                        target = Transcription.objects.create(
+                            name=target_name, document=self.document)
                 except IntegrityError:
                     # an archived layer holds that name
                     return Response(
