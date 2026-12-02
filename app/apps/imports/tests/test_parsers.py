@@ -1,4 +1,5 @@
 import os
+import tempfile
 from io import BytesIO
 from unittest.mock import Mock, patch
 from zipfile import ZipFile
@@ -183,17 +184,17 @@ class METSZipParserTestCase(CoreFactoryTestCase):
         )
 
     def test_parse_no_mets_in_archive(self):
-        archive_path = f"{SAMPLES_DIR}/archive_without_mets.zip"
-        with ZipFile(archive_path, 'w') as archive:
-            archive.write(f"{SAMPLES_DIR}/alto_export_full_part1.xml", "test.xml")
+        with tempfile.TemporaryDirectory() as tmp:
+            archive_path = os.path.join(tmp, "archive_without_mets.zip")
+            with ZipFile(archive_path, 'w') as archive:
+                archive.write(f"{SAMPLES_DIR}/alto_export_full_part1.xml", "test.xml")
 
-        parser = METSZipParser(self.document, archive_path, self.report)
-        with self.assertRaises(ParseError) as context:
-            list(parser.parse())
+            parser = METSZipParser(self.document, archive_path, self.report)
+            with self.assertRaises(ParseError) as context:
+                list(parser.parse())
 
-        self.assertTrue("Couldn't find the METS file that should be there to define the archive." in str(context.exception))
-
-        os.remove(f"{SAMPLES_DIR}/archive_without_mets.zip")
+        self.assertIn("Couldn't find the METS file that should be there to define the archive.",
+                      str(context.exception))
 
     @patch("imports.mets.METSProcessor.process")
     def test_parse_error_during_mets_processing(self, mock_process):

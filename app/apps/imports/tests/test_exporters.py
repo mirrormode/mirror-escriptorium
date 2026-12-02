@@ -16,7 +16,6 @@ from core.models import (
     LineTranscription,
 )
 from core.tests.factory import CoreFactoryTestCase
-from escriptorium.test_settings import MEDIA_ROOT
 from imports.export import (
     AltoExporter,
     OpenITIMARkdownExporter,
@@ -172,7 +171,9 @@ class ExportersTestCase(CoreFactoryTestCase):
         self.params = [user, doc, report, transcription]
 
     def tearDown(self):
-        shutil.rmtree(MEDIA_ROOT)
+        # only this test's exports: MEDIA_ROOT is shared with parallel test processes
+        shutil.rmtree(self.params[0].get_document_store_path(), ignore_errors=True)
+        super().tearDown()
 
     def make_graphs(self, baseline_x, baseline_y, baseline_w, line_h, content):
         char_width = round(baseline_w / len(content), 1)
@@ -233,8 +234,6 @@ class ExportersTestCase(CoreFactoryTestCase):
             open(exporter.filepath).read(),
             open(f"{SAMPLES_DIR}/text_export_only_body.txt").read(),
         )
-
-        os.remove
 
     def test_pagexml_exporter_render(self, timezone_mock):
         exporter = PageXMLExporter(

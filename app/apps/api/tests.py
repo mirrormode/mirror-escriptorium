@@ -402,6 +402,12 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
         })
 
         self.assertEqual(resp.status_code, 200, resp.content)
+        kwargs = mock_align.delay.call_args.kwargs
+        self.assertEqual(kwargs['document_pk'], self.doc.pk)
+        self.assertCountEqual(kwargs['part_pks'], [self.part.pk, self.part2.pk])
+        self.assertEqual(kwargs['witness_pk'], witness.pk)
+        self.assertEqual(kwargs['n_gram'], 2)
+        self.assertEqual(kwargs['layer_name'], 'example')
 
     def test_list_document_with_tasks(self):
         # Creating a new Document that self.doc.owner shouldn't see
