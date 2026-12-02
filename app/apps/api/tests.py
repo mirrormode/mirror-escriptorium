@@ -1084,9 +1084,28 @@ class BlockViewSetTestCase(CoreFactoryTestCase):
                               'pk': self.block.pk})
         with self.assertNumQueries(12):
             resp = self.client.patch(uri, {
-                'box': '[[100,100], [150,150]]'
+                'box': [[100, 100], [150, 100], [150, 150]]
             }, content_type='application/json')
         self.assertEqual(resp.status_code, 200, resp.content)
+        self.block.refresh_from_db()
+        self.assertEqual(self.block.box, [[100, 100], [150, 100], [150, 150]])
+
+    def test_update_refuses_a_box_that_is_not_a_polygon(self):
+        self.client.force_login(self.user)
+        uri = reverse('api:block-detail',
+                      kwargs={'document_pk': self.part.document.pk,
+                              'part_pk': self.part.pk,
+                              'pk': self.block.pk})
+        original = self.block.box
+        for box in ('[[100,100], [150,100], [150,150]]',  # JSON text, not a list
+                    [[100, 100], [150, 150]],  # 2 points
+                    [[100, 100], [150, 'x'], [150, 150]],
+                    [100, 100, 150, 150]):
+            with self.subTest(box=box):
+                resp = self.client.patch(uri, {'box': box}, content_type='application/json')
+                self.assertEqual(resp.status_code, 400, resp.content)
+        self.block.refresh_from_db()
+        self.assertEqual(self.block.box, original)
 
     def test_delete(self):
         self.client.force_login(self.user)
@@ -1187,11 +1206,11 @@ class LineViewSetTestCase(CoreFactoryTestCase):
                               'pk': self.line.pk})
         with self.assertNumQueries(13):
             resp = self.client.patch(uri, {
-                'baseline': '[[100,100], [150,150]]'
+                'baseline': [[100, 100], [150, 150]]
             }, content_type='application/json')
-            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.status_code, 200, resp.content)
         self.line.refresh_from_db()
-        self.assertEqual(self.line.baseline, '[[100,100], [150,150]]')
+        self.assertEqual(self.line.baseline, [[100, 100], [150, 150]])
 
     def test_bulk_delete(self):
         self.client.force_login(self.user)
@@ -1212,17 +1231,17 @@ class LineViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(23):
             resp = self.client.put(uri, {'lines': [
                 {'pk': self.line.pk,
-                 'mask': '[[60, 40], [60, 50], [90, 50], [90, 40]]',
+                 'mask': [[60, 40], [60, 50], [90, 50], [90, 40]],
                  'region': None},
                 {'pk': self.line2.pk,
-                 'mask': '[[50, 40], [50, 30], [70, 30], [70, 40]]',
+                 'mask': [[50, 40], [50, 30], [70, 30], [70, 40]],
                  'region': self.block.pk}
             ]}, content_type='application/json')
         self.assertEqual(resp.status_code, 200, resp.content)
         self.line.refresh_from_db()
         self.line2.refresh_from_db()
-        self.assertEqual(self.line.mask, '[[60, 40], [60, 50], [90, 50], [90, 40]]')
-        self.assertEqual(self.line2.mask, '[[50, 40], [50, 30], [70, 30], [70, 40]]')
+        self.assertEqual(self.line.mask, [[60, 40], [60, 50], [90, 50], [90, 40]])
+        self.assertEqual(self.line2.mask, [[50, 40], [50, 30], [70, 30], [70, 40]])
 
     def test_bulk_update_order(self):
         order1, order2 = self.line.order, self.line2.order
