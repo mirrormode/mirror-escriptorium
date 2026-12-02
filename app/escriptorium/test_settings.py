@@ -34,6 +34,12 @@ class DisableMigrations(object):
 
 MIGRATION_MODULES = DisableMigrations()
 
+# websocket events stay in the process: a test must never wait on Redis for
+# a notification nobody listens to
+CHANNEL_LAYERS = {
+    'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'},
+}
+
 # disable cache
 CACHES = {
     'default': {
