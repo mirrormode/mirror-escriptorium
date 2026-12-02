@@ -1,10 +1,12 @@
 import os.path
 from unittest import mock
+from zipfile import ZipFile
 
 from django.contrib.sites.models import Site
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import transaction
+from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from core.models import (
@@ -18,7 +20,7 @@ from core.models import (
 from core.tests.factory import CoreFactoryTestCase
 from imports.models import DocumentImport
 from imports.parsers import AltoParser, IIIFManifestParser
-from reporting.models import TaskReport
+from reporting.models import Download, TaskReport
 
 # DO NOT REMOVE THIS IMPORT, it will break a lot of tests
 # It is used to trigger Celery signals when running tests
@@ -609,6 +611,9 @@ class DocumentExportTestCase(CoreFactoryTestCase):
             self.trans.document.block_types.values_list('id', flat=True)
         ) + ['Undefined', 'Orphan']
 
+    def exported_file(self):
+        return Download.objects.get(user=self.user).file_path
+
     def test_simple(self):
         self.client.force_login(self.user)
         with self.assertNumQueries(25):
@@ -620,8 +625,11 @@ class DocumentExportTestCase(CoreFactoryTestCase):
                                          'region_types': self.region_types_choices})
             self.assertEqual(response.status_code, 200)
 
-        # self.assertEqual(''.join([c.decode() for c in response.streaming_content]),
-        #                  "line 1:1\nline 1:2\nline 1:3\nline 2:1\nline 2:2\nline 2:3\n")
+        with open(self.exported_file()) as fh:
+            content = [line for line in fh.read().splitlines()
+                       if not line.startswith('---')]
+        self.assertEqual(content, ['line 1:1', 'line 1:2', 'line 1:3',
+                                   'line 2:1', 'line 2:2', 'line 2:3'])
 
     def test_alto(self):
         self.client.force_login(self.user)
@@ -633,14 +641,36 @@ class DocumentExportTestCase(CoreFactoryTestCase):
                                          'parts': [str(p.pk) for p in self.parts],
                                          'region_types': self.region_types_choices})
             self.assertEqual(response.status_code, 200)
-        # self.assertEqual(response.content, '')
+
+        with ZipFile(self.exported_file()) as archive:
+            pages = [name for name in archive.namelist()
+                     if name.endswith('.xml') and name != 'METS.xml']
+            self.assertEqual(len(pages), 2)
+            alto = b''.join(archive.read(name) for name in pages).decode()
+        for i in (1, 2):
+            for j in (1, 2, 3):
+                self.assertIn('CONTENT="line %d:%d"' % (i, j), alto)
+
+    def export_alto(self, parts):
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.post(reverse('api:document-export',
+                                                kwargs={'pk': self.trans.document.pk}),
+                                        {'transcription': self.trans.pk,
+                                         'file_format': 'alto',
+                                         'parts': [str(p.pk) for p in parts],
+                                         'region_types': self.region_types_choices})
+        self.assertEqual(response.status_code, 200)
+        return len(queries)
 
     def test_alto_qs_scaling(self):
+        """A page costs the same number of queries whatever its number of
+        lines: no query per line."""
         for i in range(4, 20):
             part = self.factory.make_part(name='part %d' % i,
                                           document=self.trans.document)
-            block = Block.objects.create(document_part=part, box=(0, 0, 1, 1))
-            for j in range(1, 4):
+            block = Block.objects.create(document_part=part,
+                                         box=[[0, 0], [100, 0], [100, 100], [0, 100]])
+            for j in range(1, 4 + i):  # more lines on later pages
                 line = Line.objects.create(document_part=part,
                                            block=block,
                                            baseline=((5, 5), (5, 10)),
@@ -650,14 +680,20 @@ class DocumentExportTestCase(CoreFactoryTestCase):
                     transcription=self.trans,
                     content='line %d:%d' % (i, j))
         self.client.force_login(self.user)
-        with self.assertNumQueries(35):
-            response = self.client.post(reverse('api:document-export',
-                                                kwargs={'pk': self.trans.document.pk}),
-                                        {'transcription': self.trans.pk,
-                                         'file_format': 'alto',
-                                         'parts': [str(p.pk) for p in self.parts],
-                                         'region_types': self.region_types_choices})
-            self.assertEqual(response.status_code, 200)
+        all_parts = list(self.trans.document.parts.all())
+
+        short_page, long_page = all_parts[2], all_parts[-1]  # 4 and 22 lines
+        self.export_alto([short_page])  # warm up the one-time lookups
+        self.assertEqual(self.export_alto([long_page]), self.export_alto([short_page]))
+
+        Download.objects.all().delete()
+        self.export_alto(all_parts)
+        with ZipFile(self.exported_file()) as archive:
+            pages = [name for name in archive.namelist()
+                     if name.endswith('.xml') and name != 'METS.xml']
+            self.assertEqual(len(pages), len(all_parts))
+            alto = archive.read(pages[-1]).decode()
+        self.assertIn('CONTENT="line 19:22"', alto)
 
     def test_invalid(self):
         self.client.force_login(self.user)
