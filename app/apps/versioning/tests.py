@@ -20,10 +20,14 @@ class VersioningTest(TestCase):
         v1_revision = self.instance.revision
         self.assertEqual(len(self.instance.history), 0)
         self.instance.new_version()
-        self.instance.author = self.user2.username
+        self.instance.version_author = self.user2.username
         self.instance.content = 'test v2'
         self.instance.save()
         self.assertEqual(len(self.instance.history), 1)
+        # the history keeps who wrote v1, the instance who wrote v2
+        self.assertEqual(self.instance.history[0].version_author, self.user1.username)
+        self.assertEqual(self.instance.history[0].content, 'test')
+        self.assertEqual(self.instance.version_author, self.user2.username)
         self.assertNotEqual(self.instance.revision, v1_revision)
         v2_revision = self.instance.revision
 
