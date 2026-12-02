@@ -11,7 +11,10 @@ from django.conf import settings
 from django.test import runner
 
 
-def separate_worker():
+def init_worker(*args, **kwargs):
+    # Django's process_setup hook only runs when workers are spawned, not
+    # forked (the default on Linux), so this wraps the worker initializer
+    runner._init_worker(*args, **kwargs)
     worker = runner._worker_id
     settings.MEDIA_ROOT = os.path.join(settings.MEDIA_ROOT, 'worker-%d' % worker)
     settings.INSTANCE_STATUS = {
@@ -21,8 +24,8 @@ def separate_worker():
 
 
 class ParallelTestSuite(runner.ParallelTestSuite):
-    # called in each worker, as a plain function: Django takes its __func__
-    process_setup = separate_worker
+    # a plain function: Django passes init_worker.__func__ to the pool
+    init_worker = init_worker
 
 
 class TestRunner(runner.DiscoverRunner):
