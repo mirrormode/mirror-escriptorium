@@ -24,6 +24,7 @@ from core.models import (
     LineType,
     Metadata,
     OcrModel,
+    Project,
     ProjectTag,
     TextualWitness,
     Transcription,
@@ -54,6 +55,7 @@ class UserViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(5):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['username'], self.user.username)
 
     def test_only_admins_see_everyone(self):
         self.client.force_login(self.user)
@@ -80,6 +82,7 @@ class UserViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(4):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual([t['name'] for t in resp.json()['results']], ['test-tag'])
 
     def test_create_project_tag(self):
         self.client.force_login(self.user)
@@ -91,6 +94,8 @@ class UserViewSetTestCase(CoreFactoryTestCase):
                 'color': '#123456'
             })
             self.assertEqual(resp.status_code, 201, resp.content)
+        tag = ProjectTag.objects.get(user=self.user)
+        self.assertEqual((tag.name, tag.color), ('test-tag', '#123456'))
 
     def test_get_current_user(self):
         uri = reverse('api:user-current')
@@ -162,6 +167,7 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(14):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200)
+        self.assertIn(self.doc.pk, [d['pk'] for d in resp.json()['results']])
 
     def test_detail(self):
         self.client.force_login(self.doc.owner)
@@ -170,6 +176,8 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(10):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['pk'], self.doc.pk)
+        self.assertEqual(resp.json()['name'], self.doc.name)
 
     def test_perm(self):
         user = self.factory.make_user()
@@ -599,67 +607,8 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
             'detail': 'You do not have permission to perform this action.'
         })
 
-    @patch('escriptorium.celery.app.control.revoke')
-    def test_cancel_all_tasks_for_document(self, mock_revoke):
-        self.client.force_login(self.doc.owner)
-
-        # Simulating a pending task
-        report = self.doc.reports.create(user=self.doc.owner, label="Fake report", task_id="11111", method="core.tasks.train")
-
-        # Simulating a running training task
-        report2 = self.doc.reports.create(user=self.doc.owner, label="Fake report", task_id="22222", method="core.tasks.train")
-        report2.start()
-        model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_SEGMENT)
-        model.training = True
-        model.save()
-
-        # Asserting that there is a running task on self.doc
-        resp = self.client.get(reverse('api:document-tasks'))
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json()['results'], [{
-            'pk': self.doc.pk,
-            'name': self.doc.name,
-            'owner': self.doc.owner.username,
-            'tasks_stats': {'Queued': 1, 'Running': 1, 'Crashed': 0, 'Finished': 0, 'Canceled': 0},
-            'last_started_task': self.doc.reports.filter(started_at__isnull=False).latest('started_at').started_at.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-        }])
-
-        # Stopping all tasks on self.doc
-        def fake_revoke(id, terminate=False):
-            if id == "11111":
-                report.error('Canceled by celery')
-            else:
-                report2.error('Canceled by celery')
-
-        mock_revoke.side_effect = fake_revoke
-        with self.assertNumQueries(16):
-            resp = self.client.post(reverse('api:document-cancel-tasks', kwargs={'pk': self.doc.pk}))
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json(), {
-            'status': 'canceled',
-            'details': f'Canceled 2 pending/running tasks linked to document {self.doc.name}.'
-        })
-        self.assertEqual(mock_revoke.call_count, 2)
-
-        # Assert that there is no more tasks running on self.doc
-        resp = self.client.get(reverse('api:document-tasks'))
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json()['results'], [{
-            'pk': self.doc.pk,
-            'name': self.doc.name,
-            'owner': self.doc.owner.username,
-            'tasks_stats': {'Queued': 0, 'Running': 0, 'Crashed': 0, 'Finished': 0, 'Canceled': 2},
-            'last_started_task': self.doc.reports.filter(started_at__isnull=False).latest('started_at').started_at.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-        }])
-        model.refresh_from_db()
-        self.assertEqual(model.training, False)
-
-    @patch('escriptorium.celery.app.control.revoke')
-    def test_cancel_all_tasks_for_document_staff_user(self, mock_revoke):
-        # This user doesn't own self.doc but can cancel all of its tasks since he is a staff member
-        user = self.factory.make_user()
-        user.is_staff = True
-        user.save()
+    def check_cancel_all_tasks(self, user, mock_revoke, num_queries):
+        """Queue one task and run another on self.doc, cancel both as `user`."""
         self.client.force_login(user)
 
         # Simulating a pending task
@@ -691,7 +640,7 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
                 report2.error('Canceled by celery')
 
         mock_revoke.side_effect = fake_revoke
-        with self.assertNumQueries(15):
+        with self.assertNumQueries(num_queries):
             resp = self.client.post(reverse('api:document-cancel-tasks', kwargs={'pk': self.doc.pk}))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json(), {
@@ -712,6 +661,16 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
         }])
         model.refresh_from_db()
         self.assertEqual(model.training, False)
+
+    @patch('escriptorium.celery.app.control.revoke')
+    def test_cancel_all_tasks_for_document(self, mock_revoke):
+        self.check_cancel_all_tasks(self.doc.owner, mock_revoke, num_queries=16)
+
+    @patch('escriptorium.celery.app.control.revoke')
+    def test_cancel_all_tasks_for_document_staff_user(self, mock_revoke):
+        # a staff member can cancel the tasks of a document they don't own
+        staff = self.factory.make_user(is_staff=True)
+        self.check_cancel_all_tasks(staff, mock_revoke, num_queries=15)
 
     def test_task_group(self):
         # make fake reports
@@ -918,6 +877,8 @@ class PartViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(9):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200)
+        self.assertEqual({p['pk'] for p in resp.json()['results']},
+                         {self.part.pk, self.part2.pk})
 
     def test_list_perm(self):
         user = self.factory.make_user()
@@ -936,6 +897,7 @@ class PartViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(11):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['pk'], self.part.pk)
 
     def test_detail_perm(self):
         user = self.factory.make_user()
@@ -959,6 +921,9 @@ class PartViewSetTestCase(CoreFactoryTestCase):
                 'image': SimpleUploadedFile(
                     'test.png', img.read())})
         self.assertEqual(resp.status_code, 201)
+        self.assertEqual(self.part.document.parts.count(), 3)
+        self.assertEqual(self.part.document.parts.get(pk=resp.json()['pk']).original_filename,
+                         'test.png')
 
     @override_settings(THUMBNAIL_ENABLE=False)
     def test_update(self):
@@ -968,9 +933,11 @@ class PartViewSetTestCase(CoreFactoryTestCase):
                               'pk': self.part.pk})
         with self.assertNumQueries(11):
             resp = self.client.patch(
-                uri, {'transcription_progress': 50},
+                uri, {'name': 'renamed', 'comments': 'a note'},
                 content_type='application/json')
             self.assertEqual(resp.status_code, 200, resp.content)
+        self.part.refresh_from_db()
+        self.assertEqual((self.part.name, self.part.comments), ('renamed', 'a note'))
 
     def test_move(self):
         self.client.force_login(self.user)
@@ -1026,6 +993,9 @@ class DocumentMetadataTestCase(CoreFactoryTestCase):
                 'value': 'testnewval'
             }, content_type='application/json')
         self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertTrue(DocumentMetadata.objects.filter(document=self.doc,
+                                                        key__name='testnewkey',
+                                                        value='testnewval').exists())
 
 
 class BlockViewSetTestCase(CoreFactoryTestCase):
@@ -1048,6 +1018,7 @@ class BlockViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(4):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['pk'], self.block.pk)
 
     def test_list(self):
         self.client.force_login(self.user)
@@ -1057,6 +1028,7 @@ class BlockViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(5):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['count'], 2)
 
     def test_create(self):
         self.client.force_login(self.user)
@@ -1075,6 +1047,9 @@ class BlockViewSetTestCase(CoreFactoryTestCase):
                 'box': '[[10,10], [20,20], [50,50]]'
             })
         self.assertEqual(resp.status_code, 201, resp.content)
+        block = Block.objects.get(pk=resp.json()['pk'])
+        self.assertEqual(block.document_part, self.part)
+        self.assertEqual(block.box, [[10, 10], [20, 20], [50, 50]])
 
     def test_update(self):
         self.client.force_login(self.user)
@@ -1420,6 +1395,8 @@ class LineTranscriptionViewSetTestCase(CoreFactoryTestCase):
                 'content': 'update'
             }, content_type='application/json')
         self.assertEqual(resp.status_code, 200)
+        self.lt.refresh_from_db()
+        self.assertEqual(self.lt.content, 'update')
 
     def test_create(self):
         self.client.force_login(self.user)
@@ -1435,6 +1412,9 @@ class LineTranscriptionViewSetTestCase(CoreFactoryTestCase):
                 'content': 'new'
             }, content_type='application/json')
         self.assertEqual(resp.status_code, 201)
+        self.assertEqual(LineTranscription.objects.get(line=self.line2,
+                                                       transcription=self.transcription).content,
+                         'new')
 
     def test_new_version(self):
         self.client.force_login(self.user)
@@ -1473,6 +1453,10 @@ class LineTranscriptionViewSetTestCase(CoreFactoryTestCase):
                      'content': 'new transcription 2'},
                 ]}, content_type='application/json')
             self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            dict(ll.transcriptions.values_list('transcription', 'content')),
+            {self.transcription.pk: 'new transcription',
+             self.transcription2.pk: 'new transcription 2'})
 
     def test_bulk_update(self):
         self.client.force_login(self.user)
@@ -1705,6 +1689,9 @@ class OcrModelViewSetTestCase(CoreFactoryTestCase):
                                       'job': 'Segment',
                                       'file': model})
         self.assertEqual(resp.status_code, 201)
+        model = OcrModel.objects.get(name='test_model')
+        self.assertEqual(model.owner, self.user)
+        self.assertEqual(model.job, OcrModel.MODEL_JOB_SEGMENT)
 
     def test_shared_user(self):
         doc = self.factory.make_document()
@@ -1766,6 +1753,7 @@ class ProjectViewSetTestCase(CoreFactoryTestCase):
         uri = reverse('api:project-list')
         resp = self.client.post(uri, {'name': 'test proj'})
         self.assertEqual(resp.status_code, 201)
+        self.assertEqual(Project.objects.get(name='test proj').owner, self.project.owner)
 
     def test_create_with_long_name(self):
         self.client.force_login(self.project.owner)
@@ -2060,9 +2048,13 @@ class PkScopingTestCase(CoreFactoryTestCase):
             content_type='application/json')
 
     def test_line_bulk_delete_is_scoped_to_the_part(self):
-        resp = self.call('api:line-bulk-delete', {'lines': [self.other_line.pk]})
+        mine = Line.objects.create(document_part=self.mine, baseline=[[0, 0], [10, 10]])
+        resp = self.call('api:line-bulk-delete', {'lines': [mine.pk, self.other_line.pk]})
+        self.assertLess(resp.status_code, 500, resp.content)
         self.assertTrue(Line.objects.filter(pk=self.other_line.pk).exists())
         self.assertNotIn(b'other content', resp.content)
+        # the caller's own line in the same request is deleted
+        self.assertFalse(Line.objects.filter(pk=mine.pk).exists())
 
     def test_line_merge_is_scoped_to_the_part(self):
         resp = self.call('api:line-merge',
@@ -2080,10 +2072,13 @@ class PkScopingTestCase(CoreFactoryTestCase):
 
     def test_line_bulk_create_ignores_payload_part(self):
         # document_part in the body must not override the part in the URL
-        self.call('api:line-bulk-create',
-                  {'lines': [{'document_part': self.theirs.pk,
-                              'baseline': [[1, 1], [2, 2]]}]})
+        resp = self.call('api:line-bulk-create',
+                         {'lines': [{'document_part': self.theirs.pk,
+                                     'baseline': [[1, 1], [2, 2]]}]})
+        self.assertLess(resp.status_code, 300, resp.content)
         self.assertEqual(Line.objects.filter(document_part=self.theirs).count(), 2)
+        # the line went to the part in the URL
+        self.assertEqual(Line.objects.filter(document_part=self.mine).count(), 1)
 
     def test_line_bulk_create_requires_a_part_of_the_document(self):
         # a document_pk paired with a part_pk from another document
@@ -2105,10 +2100,18 @@ class PkScopingTestCase(CoreFactoryTestCase):
         self.assertEqual(self.other_lt.content, 'other content')
 
     def test_lt_bulk_delete_is_scoped_to_the_part(self):
-        self.call('api:linetranscription-bulk-delete',
-                  {'lines': [self.other_lt.pk]})
+        line = Line.objects.create(document_part=self.mine, baseline=[[0, 0], [10, 10]])
+        mine = line.transcriptions.create(
+            transcription=self.mine.document.transcriptions.first(), content='mine')
+        resp = self.call('api:linetranscription-bulk-delete',
+                         {'lines': [mine.pk, self.other_lt.pk]})
+        self.assertLess(resp.status_code, 500, resp.content)
         self.other_lt.refresh_from_db()
         self.assertEqual(self.other_lt.content, 'other content')
+        # the caller's own transcription in the same request is emptied
+        # (bulk_delete clears the content, the row stays)
+        mine.refresh_from_db()
+        self.assertEqual(mine.content, '')
 
     def test_lt_bulk_create_requires_a_line_of_the_part(self):
         resp = self.call('api:linetranscription-bulk-create',
