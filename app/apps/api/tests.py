@@ -4,13 +4,16 @@ but only our own layer on top of it.
 So no need to test the content unless there is some magic in the serializer.
 """
 
+import os
 import tempfile
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from core.models import (
     Block,
@@ -31,7 +34,7 @@ from core.models import (
     VirtualCollection,
 )
 from core.tests.factory import CoreFactoryTestCase
-from reporting.models import TaskGroup, TaskReport
+from reporting.models import Download, TaskGroup, TaskReport
 
 
 class UserViewSetTestCase(CoreFactoryTestCase):
@@ -2411,3 +2414,61 @@ class TrainingPermissionTestCase(CoreFactoryTestCase):
         self.user.user_permissions.add(self.perm)
         self.client.force_login(self.user)
         self.assertIs(self.client.get(uri).json()['can_train'], True)
+
+
+class DownloadViewSetTestCase(CoreFactoryTestCase):
+    """Exports a user can fetch again: only their own, until they expire."""
+
+    def setUp(self):
+        super().setUp()
+        self.user = self.factory.make_user()
+        self.other = self.factory.make_user()
+        self.download = self.make_download(self.user, b'my export')
+        self.foreign = self.make_download(self.other, b'their export')
+        self.client.force_login(self.user)
+
+    def make_download(self, user, content, **kwargs):
+        path = os.path.join(user.get_document_store_path(), 'export_%d.zip' % user.pk)
+        with open(path, 'wb') as fh:
+            fh.write(content)
+        self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
+        return Download.objects.create(user=user, label='export', file_path=path,
+                                       file_size=len(content), mime_type='application/zip',
+                                       **kwargs)
+
+    def uri(self, download, action=None):
+        if action:
+            return reverse('api:download-%s' % action, kwargs={'fingerprint': download.fingerprint})
+        return reverse('api:download-detail', kwargs={'fingerprint': download.fingerprint})
+
+    def test_list_shows_only_mine(self):
+        resp = self.client.get(reverse('api:download-list'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([d['fingerprint'] for d in resp.json()['results']],
+                         [self.download.fingerprint])
+        self.assertNotIn('file_path', resp.json()['results'][0])
+
+    def test_file_is_streamed_and_counted(self):
+        resp = self.client.get(self.uri(self.download, 'file'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(b''.join(resp.streaming_content), b'my export')
+        self.download.refresh_from_db()
+        self.assertEqual(self.download.accessed_count, 1)
+
+    def test_expired_download_is_gone(self):
+        self.download.expires_at = timezone.now() - timedelta(days=1)
+        self.download.save()
+        self.assertEqual(self.client.get(self.uri(self.download, 'file')).status_code, 404)
+
+    def test_someone_elses_download_is_not_found(self):
+        for uri in (self.uri(self.foreign), self.uri(self.foreign, 'file')):
+            with self.subTest(uri=uri):
+                self.assertEqual(self.client.get(uri).status_code, 404)
+        self.assertEqual(self.client.delete(self.uri(self.foreign)).status_code, 404)
+        self.assertTrue(os.path.exists(self.foreign.file_path))
+
+    def test_delete_removes_row_and_file(self):
+        resp = self.client.delete(self.uri(self.download))
+        self.assertEqual(resp.status_code, 204)
+        self.assertFalse(Download.objects.filter(pk=self.download.pk).exists())
+        self.assertFalse(os.path.exists(self.download.file_path))
