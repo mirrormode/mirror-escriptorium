@@ -71,7 +71,8 @@ tests:
 
   script:
     - pip install -r app/requirements.txt
-    - python app/manage.py test -v 2 users api versioning imports core escriptorium reporting
+    # one worker per CPU, each with its own database (see escriptorium/test_runner.py)
+    - python app/manage.py test --parallel -v 2 users api versioning imports core escriptorium reporting
 
 js-tests:
   stage: test
