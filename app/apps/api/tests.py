@@ -16,12 +16,14 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import (
+    AnnotationComponent,
     Block,
     BlockType,
     Document,
     DocumentMetadata,
     DocumentPart,
     DocumentTag,
+    ImageAnnotation,
     Line,
     LineTranscription,
     LineType,
@@ -29,6 +31,7 @@ from core.models import (
     OcrModel,
     Project,
     ProjectTag,
+    TextAnnotation,
     TextualWitness,
     Transcription,
     VirtualCollection,
@@ -2472,3 +2475,90 @@ class DownloadViewSetTestCase(CoreFactoryTestCase):
         self.assertEqual(resp.status_code, 204)
         self.assertFalse(Download.objects.filter(pk=self.download.pk).exists())
         self.assertFalse(os.path.exists(self.download.file_path))
+
+
+class AnnotationTestCase(CoreFactoryTestCase):
+    """The editor's annotation path: a taxonomy with a component, then image
+    and text annotations made, edited and deleted on a page."""
+
+    def setUp(self):
+        super().setUp()
+        self.part = self.factory.make_part()
+        self.doc = self.part.document
+        self.transcription = self.factory.make_transcription(document=self.doc)
+        self.factory.make_content(self.part, transcription=self.transcription)
+        self.client.force_login(self.doc.owner)
+        self.component = AnnotationComponent.objects.create(
+            document=self.doc, name='certainty', allowed_values=['low', 'high'])
+
+    def uri(self, kind, pk=None):
+        kwargs = {'document_pk': self.doc.pk, 'part_pk': self.part.pk}
+        if pk:
+            kwargs['pk'] = pk
+        return reverse('api:%sannotation-%s' % (kind, 'detail' if pk else 'list'), kwargs=kwargs)
+
+    def make_taxonomy(self, name, marker_type):
+        resp = self.client.post(
+            reverse('api:annotationtaxonomy-list', kwargs={'document_pk': self.doc.pk}),
+            {'name': name, 'marker_type': marker_type, 'typology': {'name': 'note'},
+             'components': [self.component.pk]},
+            content_type='application/json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        return resp.json()['pk']
+
+    def test_taxonomies_listed_by_target(self):
+        self.make_taxonomy('zone', 'Rectangle')
+        self.make_taxonomy('emphasis', 'Background Color')
+        uri = reverse('api:annotationtaxonomy-list', kwargs={'document_pk': self.doc.pk})
+        for target, names in (('image', ['zone']), ('text', ['emphasis'])):
+            with self.subTest(target=target):
+                resp = self.client.get(uri, {'target': target})
+                self.assertEqual([t['name'] for t in resp.json()['results']], names)
+        zone = self.client.get(uri, {'target': 'image'}).json()['results'][0]
+        self.assertEqual(zone['typology']['name'], 'note')
+        self.assertEqual([c['name'] for c in zone['components']], ['certainty'])
+
+    def test_image_annotation_lifecycle(self):
+        taxonomy = self.make_taxonomy('zone', 'Rectangle')
+        resp = self.client.post(self.uri('image'), {
+            'part': self.part.pk, 'taxonomy': taxonomy, 'comments': ['stain'],
+            'coordinates': [[10, 10], [50, 50]],
+            'components': [{'component': self.component.pk, 'value': 'low'}],
+        }, content_type='application/json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        pk = resp.json()['pk']
+        self.assertEqual(resp.json()['components'][0]['value'], 'low')
+
+        resp = self.client.patch(self.uri('image', pk), {
+            'coordinates': [[20, 20], [60, 60]],
+            'components': [{'component': self.component.pk, 'value': 'high'}],
+        }, content_type='application/json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        anno = ImageAnnotation.objects.get(pk=pk)
+        self.assertEqual(anno.coordinates, [[20, 20], [60, 60]])
+        self.assertEqual([c.value for c in anno.components.all()], ['high'])
+
+        listed = self.client.get(self.uri('image')).json()['results']
+        self.assertEqual([a['pk'] for a in listed], [pk])
+        self.assertEqual(self.client.delete(self.uri('image', pk)).status_code, 204)
+        self.assertFalse(ImageAnnotation.objects.filter(pk=pk).exists())
+
+    def test_text_annotation_lifecycle(self):
+        taxonomy = self.make_taxonomy('emphasis', 'Background Color')
+        lines = list(self.part.lines.order_by('order'))
+        resp = self.client.post(self.uri('text'), {
+            'part': self.part.pk, 'taxonomy': taxonomy, 'transcription': self.transcription.pk,
+            'start_line': lines[0].pk, 'start_offset': 1,
+            'end_line': lines[1].pk, 'end_offset': 4,
+            'components': [],
+        }, content_type='application/json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        pk = resp.json()['pk']
+
+        resp = self.client.get(self.uri('text'), {'transcription': self.transcription.pk})
+        self.assertEqual([a['pk'] for a in resp.json()['results']], [pk])
+        resp = self.client.get(self.uri('text'), {'transcription': self.transcription.pk + 1000})
+        self.assertEqual(resp.json()['results'], [])
+
+        self.assertEqual(self.client.delete(self.uri('text', pk)).status_code, 204)
+        self.assertFalse(TextAnnotation.objects.filter(pk=pk).exists())
