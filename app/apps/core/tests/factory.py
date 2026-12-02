@@ -4,7 +4,7 @@ from io import BytesIO
 
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TransactionTestCase
+from django.test import TestCase, TransactionTestCase
 from django.utils.text import slugify
 from PIL import Image, ImageDraw
 
@@ -251,7 +251,18 @@ class CoreFactory():
         )
 
 
-class CoreFactoryTestCase(TransactionTestCase):
+class CoreFactoryTestCase(TestCase):
+    """Each test runs in a transaction rolled back at its end."""
+    def setUp(self):
+        self.factory = CoreFactory()
+
+    def tearDown(self):
+        self.factory.cleanup()
+
+
+class CoreFactoryTransactionTestCase(TransactionTestCase):
+    """For tests that need real commits or reset_sequences: every table is
+    emptied after each test, which is much slower."""
     def setUp(self):
         self.factory = CoreFactory()
 
