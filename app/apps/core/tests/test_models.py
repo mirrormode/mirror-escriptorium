@@ -9,13 +9,14 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 
 from core.models import LineTranscription, OcrModel, Transcription
-from core.tests.factory import CoreFactoryTestCase
+from core.tests.factory import CoreFactoryTestCase, CoreFactoryTransactionTestCase
 from reporting.models import TaskReport
 
 
-class DocumentPartTestCase(CoreFactoryTestCase):
+class DocumentPartTestCase(CoreFactoryTransactionTestCase):
     """Unit tests for DocumentPart model"""
-    reset_sequences = True  # ensure pks are reset after each test
+    # the passim output fixtures refer to line pks
+    reset_sequences = True
 
     def makeTranscriptionContent(self):
         """Set up transcription content, witness"""
