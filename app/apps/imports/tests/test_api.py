@@ -581,9 +581,6 @@ class ImportEndpointTestCase(CoreFactoryTestCase):
             self.assertEqual(part1.blocks.first().box, [[0, 0], [850, 0], [850, 1083], [0, 1083]])
             self.assertEqual(part1.lines.count(), 3)
 
-    def test_pdf(self):
-        pass
-
 
 class DocumentExportTestCase(CoreFactoryTestCase):
     def setUp(self):
