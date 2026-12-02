@@ -30,6 +30,16 @@ def domain_allowed(uri):
             or domain in settings.IMPORT_ALLOWED_DOMAINS)
 
 
+def resolve(host, port):
+    """The addresses host resolves to.
+
+    Tests replace this function rather than socket.getaddrinfo, which would
+    also redirect every other connection the process makes (Redis, Postgres).
+    """
+    return [info[4][0]
+            for info in socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)]
+
+
 def validate_uri(uri, check_domain=True):
     parsed = urlparse(uri)
 
@@ -50,13 +60,13 @@ def validate_uri(uri, check_domain=True):
         return
 
     try:
-        infos = socket.getaddrinfo(host, parsed.port, proto=socket.IPPROTO_TCP)
+        addresses = resolve(host, parsed.port)
     except (socket.gaierror, UnicodeError, ValueError):
         raise UnsafeUriError(
             _("The document is unreachable, unreadable or the host timed out."))
 
-    for info in infos:
-        address = ipaddress.ip_address(info[4][0])
+    for answer in addresses:
+        address = ipaddress.ip_address(answer)
         # is_global excludes loopback, link-local, the private ranges and
         # the reserved blocks
         if not address.is_global:
