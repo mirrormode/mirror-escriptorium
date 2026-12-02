@@ -70,7 +70,8 @@ tests:
   #   - schedules
 
   script:
-    - pip install -r app/requirements.txt
+    # tblib: lets --parallel workers send a failing test's traceback back
+    - pip install -r app/requirements.txt tblib
     # one worker per CPU, each with its own database (see escriptorium/test_runner.py)
     - python app/manage.py test --parallel -v 2 users api versioning imports core escriptorium reporting
 
