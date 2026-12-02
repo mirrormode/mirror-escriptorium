@@ -49,6 +49,9 @@ CACHES = {
 
 KRAKEN_TRAINING_LOAD_THREADS = 0
 
+# no thumbnails: each one decodes the full page image again
+THUMBNAIL_ENABLE = False
+
 # Disables easy-thumbnail spamming
 THUMBNAIL_OPTIMIZE_COMMAND = {}
 
