@@ -6,6 +6,9 @@ from celery import signals
 from escriptorium import settings
 from reporting.tasks import create_task_reporting
 
+# keeps --parallel workers from sharing MEDIA_ROOT folders and Redis keys
+TEST_RUNNER = 'escriptorium.test_runner.TestRunner'
+
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
 REDIS_DB = 1
