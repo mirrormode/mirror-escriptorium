@@ -5,7 +5,6 @@ So no need to test the content unless there is some magic in the serializer.
 """
 
 import tempfile
-import unittest
 from unittest.mock import patch
 
 from django.contrib.auth.models import Permission
@@ -279,9 +278,10 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
         self.assertEqual(resp.status_code, 201)
         self.assertEqual(resp.data['shared_with_users'][0]['pk'], user.pk)
 
-    @unittest.skip
-    def test_segtrain_new_model(self):
-        # This test breaks CI as it consumes too many resources
+    @patch('api.serializers.segtrain')
+    def test_segtrain_new_model(self, mock_segtrain):
+        self.doc.owner.user_permissions.add(
+            Permission.objects.get(content_type__app_label='core', codename='can_train'))
         self.client.force_login(self.doc.owner)
         uri = reverse('api:document-segtrain', kwargs={'pk': self.doc.pk})
         resp = self.client.post(uri, data={
@@ -289,11 +289,18 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
             'model_name': 'new model'
         })
         self.assertEqual(resp.status_code, 200, resp.content)
-        self.assertEqual(OcrModel.objects.count(), 1)
-        self.assertEqual(OcrModel.objects.first().name, "new model")
+        model = OcrModel.objects.get()
+        self.assertEqual(model.name, 'new model')
+        self.assertEqual(model.job, OcrModel.MODEL_JOB_SEGMENT)
+        self.assertTrue(model.ocr_model_documents.filter(document=self.doc).exists())
+        kwargs = mock_segtrain.delay.call_args.kwargs
+        self.assertEqual(kwargs['model_pk'], model.pk)
+        self.assertEqual(kwargs['part_pks'], [self.part.pk, self.part2.pk])
 
-    @unittest.expectedFailure
-    def test_segtrain_existing_model_rename(self):
+    @patch('api.serializers.segtrain')
+    def test_segtrain_from_existing_model_clones_it(self, mock_segtrain):
+        self.doc.owner.user_permissions.add(
+            Permission.objects.get(content_type__app_label='core', codename='can_train'))
         self.client.force_login(self.doc.owner)
         model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_SEGMENT)
         uri = reverse('api:document-segtrain', kwargs={'pk': self.doc.pk})
@@ -304,21 +311,14 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
         })
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(OcrModel.objects.count(), 2)
+        clone = OcrModel.objects.exclude(pk=model.pk).get()
+        self.assertEqual(clone.name, 'test new model')
+        self.assertEqual(mock_segtrain.delay.call_args.kwargs['model_pk'], clone.pk)
 
-    @unittest.expectedFailure
-    def test_segment(self):
-        uri = reverse('api:document-segment', kwargs={'pk': self.doc.pk})
-        self.client.force_login(self.doc.owner)
-        model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_SEGMENT)
-        resp = self.client.post(uri, data={
-            'parts': [self.part.pk, self.part2.pk],
-            'seg_steps': 'both',
-            'model': model.pk,
-        })
-        self.assertEqual(resp.status_code, 200)
-
-    @unittest.skip
-    def test_train_new_model(self):
+    @patch('api.serializers.train')
+    def test_train_new_model(self, mock_train):
+        self.doc.owner.user_permissions.add(
+            Permission.objects.get(content_type__app_label='core', codename='can_train'))
         self.client.force_login(self.doc.owner)
         uri = reverse('api:document-train', kwargs={'pk': self.doc.pk})
         resp = self.client.post(uri, data={
@@ -326,85 +326,59 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
             'model_name': 'testing new model',
             'transcription': self.transcription.pk
         })
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(self.doc.ocr_models.filter(job=OcrModel.MODEL_JOB_RECOGNIZE).count(), 1)
-
-    @unittest.expectedFailure
-    def test_transcribe(self):
-        trans = Transcription.objects.create(document=self.part.document)
-
-        self.client.force_login(self.doc.owner)
-        model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_RECOGNIZE)
-        uri = reverse('api:document-transcribe', kwargs={'pk': self.doc.pk})
-        resp = self.client.post(uri, data={
-            'parts': [self.part.pk, self.part2.pk],
-            'model': model.pk,
-            'transcription': trans.pk
-        })
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.content, b'{"status":"ok"}')
-        # won't work with dummy model and image
-        # self.assertEqual(LineTranscription.objects.filter(transcription=trans).count(), 2)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        model = self.doc.ocr_models.get(job=OcrModel.MODEL_JOB_RECOGNIZE)
+        self.assertEqual(model.name, 'testing new model')
+        kwargs = mock_train.delay.call_args.kwargs
+        self.assertEqual(kwargs['model_pk'], model.pk)
+        self.assertEqual(kwargs['transcription_pk'], self.transcription.pk)
 
     @patch('api.serializers.segment')
-    def test_segment_routes_to_default_queue_for_regular_model(self, mock_segment):
+    def test_segment_routing(self, mock_segment):
         self.client.force_login(self.doc.owner)
         model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_SEGMENT)
         uri = reverse('api:document-segment', kwargs={'pk': self.doc.pk})
-        resp = self.client.post(uri, data={
-            'parts': [self.part.pk, self.part2.pk],
-            'seg_steps': 'both',
-            'model': model.pk,
-        })
-        self.assertEqual(resp.status_code, 200, resp.content)
-        mock_segment.si.return_value.apply_async.assert_called_with(queue=None)
-
-    @patch('api.serializers.segment')
-    def test_segment_routes_to_intensive_inference_queue_for_dfine_model(self, mock_segment):
-        self.client.force_login(self.doc.owner)
-        model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_SEGMENT)
-        model.architecture = 'DFINEModel'
-        model.save()
-        uri = reverse('api:document-segment', kwargs={'pk': self.doc.pk})
-        resp = self.client.post(uri, data={
-            'parts': [self.part.pk, self.part2.pk],
-            'seg_steps': 'both',
-            'model': model.pk,
-        })
-        self.assertEqual(resp.status_code, 200, resp.content)
-        mock_segment.si.return_value.apply_async.assert_called_with(queue='intensive-inference')
+        for architecture, queue in ((None, None), ('DFINEModel', 'intensive-inference')):
+            with self.subTest(architecture=architecture):
+                mock_segment.reset_mock()
+                model.architecture = architecture
+                model.save()
+                resp = self.client.post(uri, data={
+                    'parts': [self.part.pk, self.part2.pk],
+                    'steps': 'lines',
+                    'model': model.pk,
+                })
+                self.assertEqual(resp.status_code, 200, resp.content)
+                # parts are sent in batches: gather every call
+                calls = [c.kwargs for c in mock_segment.si.call_args_list]
+                self.assertEqual({c['steps'] for c in calls}, {'lines'})
+                self.assertEqual({c['model_pk'] for c in calls}, {model.pk})
+                self.assertCountEqual([pk for c in calls for pk in c['instance_pks']],
+                                      [self.part.pk, self.part2.pk])
+                mock_segment.si.return_value.apply_async.assert_called_with(queue=queue)
 
     @patch('api.serializers.transcribe')
-    def test_transcribe_routes_to_default_queue_for_regular_model(self, mock_transcribe):
+    def test_transcribe_routing(self, mock_transcribe):
         trans = Transcription.objects.create(document=self.part.document)
         self.client.force_login(self.doc.owner)
         model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_RECOGNIZE)
         uri = reverse('api:document-transcribe', kwargs={'pk': self.doc.pk})
-        resp = self.client.post(uri, data={
-            'parts': [self.part.pk, self.part2.pk],
-            'model': model.pk,
-            'transcription': trans.pk
-        })
-        self.assertEqual(resp.status_code, 200, resp.content)
-        mock_transcribe.si.return_value.apply_async.assert_called_with(queue=None)
+        for architecture, queue in ((None, None), ('DFINEModel', 'intensive-inference')):
+            with self.subTest(architecture=architecture):
+                mock_transcribe.reset_mock()
+                model.architecture = architecture
+                model.save()
+                resp = self.client.post(uri, data={
+                    'parts': [self.part.pk, self.part2.pk],
+                    'model': model.pk,
+                    'transcription': trans.pk
+                })
+                self.assertEqual(resp.status_code, 200, resp.content)
+                mock_transcribe.si.return_value.apply_async.assert_called_with(queue=queue)
 
-    @patch('api.serializers.transcribe')
-    def test_transcribe_routes_to_intensive_inference_queue_for_dfine_model(self, mock_transcribe):
-        trans = Transcription.objects.create(document=self.part.document)
-        self.client.force_login(self.doc.owner)
-        model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_RECOGNIZE)
-        model.architecture = 'DFINEModel'
-        model.save()
-        uri = reverse('api:document-transcribe', kwargs={'pk': self.doc.pk})
-        resp = self.client.post(uri, data={
-            'parts': [self.part.pk, self.part2.pk],
-            'model': model.pk,
-            'transcription': trans.pk
-        })
-        self.assertEqual(resp.status_code, 200, resp.content)
-        mock_transcribe.si.return_value.apply_async.assert_called_with(queue='intensive-inference')
-
-    def test_align(self):
+    @patch('core.models.align')
+    def test_align(self, mock_align):
+        # the alignment itself (passim) is covered in core.tests.test_models
         self.client.force_login(self.doc.owner)
         uri = reverse('api:document-align', kwargs={'pk': self.doc.pk})
 
