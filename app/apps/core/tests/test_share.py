@@ -4,7 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from core.models import Document, Project
-from core.tests.factory import CoreFactory
+from core.tests.factory import CoreFactory, CoreFactoryTestCase
 from users.models import Group, User
 
 
@@ -146,3 +146,70 @@ class ShareVisibilityTestCase(TestCase):
         # no duplicates from the joins
         self.assertEqual(len(set(Document.objects.for_user(self.user).values_list('pk', flat=True))),
                          Document.objects.for_user(self.user).count())
+
+
+class SharedDocumentRightsTestCase(CoreFactoryTestCase):
+    """What a document's collaborators can do through the API, whichever way
+    it reached them, and what an unrelated user or an archived document gives."""
+
+    def setUp(self):
+        super().setUp()
+        self.owner = self.factory.make_user()
+        self.doc = self.factory.make_document(owner=self.owner, name='shared doc')
+        self.part = self.factory.make_part(document=self.doc)
+
+        self.direct = self.factory.make_user()
+        self.doc.shared_with_users.add(self.direct)
+        self.in_group = self.factory.make_user()
+        self.doc.shared_with_groups.add(self.factory.make_group(users=[self.in_group]))
+        self.in_project = self.factory.make_user()
+        self.doc.project.shared_with_users.add(self.in_project)
+        self.stranger = self.factory.make_user()
+
+    def collaborators(self):
+        return {'owner': self.owner, 'direct': self.direct,
+                'group': self.in_group, 'project': self.in_project}
+
+    def doc_uri(self):
+        return reverse('api:document-detail', kwargs={'pk': self.doc.pk})
+
+    def part_uri(self):
+        return reverse('api:part-detail', kwargs={'document_pk': self.doc.pk, 'pk': self.part.pk})
+
+    def test_collaborators_read_and_edit(self):
+        for who, user in self.collaborators().items():
+            with self.subTest(who=who):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(self.doc_uri()).status_code, 200)
+                self.assertEqual(self.client.get(self.part_uri()).status_code, 200)
+                resp = self.client.patch(self.doc_uri(), {'name': 'renamed by %s' % who},
+                                         content_type='application/json')
+                self.assertEqual(resp.status_code, 200, resp.content)
+                self.doc.refresh_from_db()
+                self.assertEqual(self.doc.name, 'renamed by %s' % who)
+
+    def test_stranger_can_neither_read_nor_edit(self):
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.get(self.doc_uri()).status_code, 404)
+        self.assertEqual(self.client.get(self.part_uri()).status_code, 403)
+        self.client.patch(self.doc_uri(), {'name': 'hijacked'}, content_type='application/json')
+        self.client.patch(self.part_uri(), {'name': 'hijacked'}, content_type='application/json')
+        self.doc.refresh_from_db()
+        self.part.refresh_from_db()
+        self.assertEqual(self.doc.name, 'shared doc')
+        self.assertNotEqual(self.part.name, 'hijacked')
+        self.assertNotIn(self.doc.pk, [d['pk'] for d in
+                                       self.client.get(reverse('api:document-list')).json()['results']])
+
+    def test_unsharing_removes_access(self):
+        self.doc.shared_with_users.remove(self.direct)
+        self.client.force_login(self.direct)
+        self.assertEqual(self.client.get(self.doc_uri()).status_code, 404)
+
+    def test_archived_document_is_hidden_from_everyone(self):
+        self.doc.workflow_state = Document.WORKFLOW_STATE_ARCHIVED
+        self.doc.save()
+        for who, user in self.collaborators().items():
+            with self.subTest(who=who):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(self.doc_uri()).status_code, 404)
