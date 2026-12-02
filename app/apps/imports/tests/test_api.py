@@ -1,4 +1,5 @@
 import os.path
+from io import BytesIO
 from unittest import mock
 from zipfile import ZipFile
 
@@ -8,6 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from PIL import Image
 
 from core.models import (
     Block,
@@ -582,6 +584,51 @@ class ImportEndpointTestCase(CoreFactoryTestCase):
             self.assertEqual(part1.blocks.count(), 1)
             self.assertEqual(part1.blocks.first().box, [[0, 0], [850, 0], [850, 1083], [0, 1083]])
             self.assertEqual(part1.lines.count(), 3)
+
+    def post_upload(self, mode, filename, content):
+        self.client.force_login(self.user)
+        uri = reverse('api:import-list', kwargs={'document_pk': self.doc.pk})
+        return self.client.post(uri, {
+            'mode': mode,
+            'upload_file': SimpleUploadedFile(filename, content)
+        })
+
+    def test_pdf(self):
+        pages = [Image.new('RGB', (200, 300), color) for color in ('white', 'gray')]
+        pdf = BytesIO()
+        pages[0].save(pdf, format='PDF', save_all=True, append_images=pages[1:])
+
+        resp = self.post_upload('pdf', 'scan.pdf', pdf.getvalue())
+        self.assertEqual(resp.status_code, 201, resp.content)
+
+        parts = list(self.doc.parts.order_by('order'))
+        self.assertEqual([p.original_filename for p in parts],
+                         ['scan.pdf_page_1.png', 'scan.pdf_page_2.png'])
+        for part in parts:
+            self.assertEqual(part.source, 'pdf//scan.pdf')
+            self.assertGreater(part.image_file_size, 0)
+            # rendered at 300 dpi from a 200x300 pt page
+            self.assertGreater(part.image.width, 200)
+
+    def test_pdf_invalid(self):
+        resp = self.post_upload('pdf', 'scan.pdf', b'not a pdf')
+        self.assertEqual(resp.status_code, 400, resp.content)
+        self.assertEqual(self.doc.parts.count(), 0)
+        self.assertEqual(DocumentImport.objects.count(), 0)
+
+    def test_zip_of_images(self):
+        mock_png = os.path.join(os.path.dirname(__file__), 'mocks', 'test.png')
+        archive = BytesIO()
+        with ZipFile(archive, 'w') as zf:
+            zf.write(mock_png, 'folio1.png')
+            zf.write(mock_png, 'folio2.png')
+            zf.writestr('notes.txt', 'not an image, skipped')
+
+        resp = self.post_upload('xml', 'images.zip', archive.getvalue())
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(sorted(self.doc.parts.values_list('original_filename', 'source')),
+                         [('folio1.png', 'zip//images.zip/folio1.png'),
+                          ('folio2.png', 'zip//images.zip/folio2.png')])
 
 
 class DocumentExportTestCase(CoreFactoryTestCase):
