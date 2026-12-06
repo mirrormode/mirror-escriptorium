@@ -154,3 +154,58 @@ export async function linkInMail(to: string, link: RegExp): Promise<string> {
 
 /** A name nobody used yet, for what a test creates. */
 export const unique = (prefix: string) => `${prefix}-${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
+
+/** The app under test (also playwright.config.ts's baseURL). */
+export const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:8000";
+
+/** A file of e2e/fixtures/ (see make_fixtures.py). */
+export const fixture = (name: string) => path.join(__dirname, "..", "fixtures", name);
+
+/**
+ * The API as the page's user, with the CSRF token Django wants on writes.
+ * Answers that are not 2xx throw, with the body, so a test says why.
+ */
+export function api(page: Page) {
+    const call = async (method: string, url: string, data?: unknown) => {
+        const cookies = await page.context().cookies();
+        const csrf = cookies.find((cookie) => cookie.name === "csrftoken")?.value ?? "";
+        const response = await page.request.fetch(url, {
+            method,
+            data,
+            headers: { "X-CSRFToken": csrf, Referer: new URL(url, baseURL).href },
+        });
+        if (!response.ok()) {
+            throw new Error(`${method} ${url}: ${response.status()} ${await response.text()}`);
+        }
+        return response.status() === 204 ? null : response.json();
+    };
+    return {
+        get: (url: string) => call("GET", url),
+        post: (url: string, data: unknown) => call("POST", url, data),
+        patch: (url: string, data: unknown) => call("PATCH", url, data),
+        delete: (url: string) => call("DELETE", url),
+        /** every result of a paginated list */
+        all: async (url: string) => {
+            const results = [];
+            let next: string | null = url;
+            while (next) {
+                const body = await call("GET", next);
+                results.push(...(body.results ?? body));
+                next = body.next ?? null;
+            }
+            return results;
+        },
+    };
+}
+
+/** A new empty document in the seeded project, for a test that changes one. */
+export async function newDocument(page: Page, name = unique("Document")): Promise<number> {
+    const document = await api(page).post("/api/documents/", {
+        name,
+        project: seed.project.slug,
+        main_script: "Latin",
+        read_direction: "ltr",
+        line_offset: 0,
+    });
+    return document.pk;
+}
