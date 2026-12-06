@@ -55,6 +55,9 @@ KRAKEN_TRAINING_LOAD_THREADS = 0
 # no thumbnails: each one decodes the full page image again
 THUMBNAIL_ENABLE = False
 
+# no pngcrush on every test image (core.tests.test_models.CompressTestCase turns it on)
+COMPRESS_ENABLE = False
+
 # Disables easy-thumbnail spamming
 THUMBNAIL_OPTIMIZE_COMMAND = {}
 

@@ -1480,7 +1480,7 @@ class DocumentPart(ExportModelOperationsMixin("DocumentPart"), CascadeUpdate, Or
         if not getattr(settings, "COMPRESS_ENABLE", True):
             return
         filename, extension = os.path.splitext(self.image.file.name)
-        if extension != "png":
+        if extension != ".png":
             return
         opti_name = filename + "_opti.png"
         try:

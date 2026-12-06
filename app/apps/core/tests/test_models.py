@@ -1,12 +1,16 @@
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 from shutil import copyfile
+from unittest import skipUnless
 from unittest.mock import patch
 
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
+from django.test import override_settings
+from PIL import Image
 
 from core.models import LineTranscription, OcrModel, Transcription
 from core.tests.factory import CoreFactoryTestCase, CoreFactoryTransactionTestCase
@@ -688,3 +692,32 @@ class OcrModelCancelTrainingTestCase(CoreFactoryTestCase):
         self.model.cancel_training(username='admin')
         self.model.refresh_from_db()
         self.assertFalse(self.model.training)
+
+
+@skipUnless(shutil.which('pngcrush'), 'pngcrush is not installed')
+@override_settings(COMPRESS_ENABLE=True)
+class CompressTestCase(CoreFactoryTestCase):
+    def pixels(self, path):
+        with Image.open(path) as image:
+            return image.size, image.convert('RGBA').tobytes()
+
+    def test_compress_runs_pngcrush_and_keeps_the_pixels(self):
+        part = self.factory.make_part()
+        path = part.image.path
+        before = self.pixels(path)
+
+        with patch('core.models.subprocess.check_call', wraps=subprocess.check_call) as check_call:
+            part.compress()
+
+        self.assertEqual(check_call.call_args[0][0][0], 'pngcrush')
+        part.refresh_from_db()
+        self.assertEqual(self.pixels(path), before)
+        self.assertEqual(part.image_file_size, os.path.getsize(path))
+        self.assertFalse(os.path.exists(os.path.splitext(path)[0] + '_opti.png'))
+
+    @override_settings(COMPRESS_ENABLE=False)
+    def test_compress_disabled(self):
+        part = self.factory.make_part()
+        with patch('core.models.subprocess.check_call') as check_call:
+            part.compress()
+        check_call.assert_not_called()
