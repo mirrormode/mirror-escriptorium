@@ -190,13 +190,6 @@ class InvitationTestCase(TestCase):
         self.assertEqual(user.expiry_date, expiry_date)  # check expiry_date
 
 
-class NotificationTestCase(TestCase):
-    """
-    todo https://channels.readthedocs.io/en/latest/topics/testing.html
-    """
-    pass
-
-
 class TeamTestCase(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user(username="test",

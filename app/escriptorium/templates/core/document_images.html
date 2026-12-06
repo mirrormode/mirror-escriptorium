@@ -232,8 +232,7 @@
 {% if request.user.legacy_mode %}
 <script>
   $(document).ready(function() {
-    // join the ws room
-    bootWebsocket();
+    // join the ws room (base.html opened the socket)
     joinDocumentRoom('{{document.pk}}');
     bootImageCards(DOCUMENT_ID, '{{has_disk_storage_left}}', '{{has_cpu_minutes_left}}', {{document.show_confidence_viz|lower}});
     bootLazyload();

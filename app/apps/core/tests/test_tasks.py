@@ -1,12 +1,12 @@
 import json
 import os
-import unittest
 from unittest.mock import patch
 
 from django.conf import settings
+from django.contrib.auth.models import Permission
 from django.urls import reverse
 
-from core.models import Document, Line, OcrModel
+from core.models import Document, OcrModel
 from core.tasks import align, detect_model_architecture, qualify_model
 from core.tests.factory import CoreFactoryTestCase
 
@@ -24,122 +24,120 @@ class TasksTestCase(CoreFactoryTestCase):
         self.transcription = self.factory.make_transcription(document=self.part.document)
         self.factory.make_content(self.part, transcription=self.transcription)
 
-    # This test fails on various lines...
-    # self.part.convert(): ALWAYS_CONVERT settings is False, part.convert stops directly
-    # self.part.transcribe(): No model is given to transcribe the DocumentPart
-    @unittest.expectedFailure
-    def test_workflow(self):
+    def grant_training(self, user):
+        user.user_permissions.add(
+            Permission.objects.get(content_type__app_label='core', codename='can_train'))
+
+    def process(self, document, **data):
+        uri = reverse('document-parts-process', kwargs={'pk': document.pk})
+        return self.client.post(uri, {'document': document.pk, **data})
+
+    @patch('core.models.DocumentPart.task')
+    def test_process_segment(self, part_task):
         self.part = self.factory.make_part()
-        self.assertEqual(self.part.workflow_state,
-                         self.part.WORKFLOW_STATE_CREATED)
-        self.part.convert()
-        self.assertEqual(self.part.workflow_state,
-                         self.part.WORKFLOW_STATE_CONVERTED)
-        self.part.compress()
-        # b = Block.objects.create(document_part=self.part,
-        #                          box=[0,0]+[self.part.image.width, self.part.image.height])
-        # self.part.blocks.add(b)
-        self.part.segment()
-        self.assertEqual(self.part.workflow_state,
-                         self.part.WORKFLOW_STATE_SEGMENTED)
+        self.client.force_login(self.part.document.owner)
+        response = self.process(self.part.document,
+                                task='segment',
+                                parts=[str(self.part.pk)],
+                                segmentation_steps='lines')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json(), {'status': 'ok'})
+        args, kwargs = part_task.call_args
+        self.assertEqual(args, ('segment',))
+        self.assertEqual(kwargs['steps'], 'lines')
+        self.assertIsNone(kwargs['model_pk'])  # the default model
 
-        self.part.transcribe()
-        self.assertEqual(self.part.workflow_state,
-                         self.part.WORKFLOW_STATE_TRANSCRIBING)
+    @patch('core.models.DocumentPart.task')
+    def test_process_transcribe_creates_a_layer(self, part_task):
+        self.makeTranscriptionContent()
+        document = self.part.document
+        model = self.factory.make_model(document, job=OcrModel.MODEL_JOB_RECOGNIZE)
+        self.client.force_login(document.owner)
+        response = self.process(document,
+                                task='transcribe',
+                                parts=[str(part.pk) for part in document.parts.all()],
+                                model=model.pk)
+        self.assertEqual(response.status_code, 200, response.content)
+        layer = document.transcriptions.get(name='kraken:' + model.name)
+        self.assertEqual(part_task.call_count, 3)
+        args, kwargs = part_task.call_args
+        self.assertEqual(args, ('transcribe',))
+        self.assertEqual(kwargs['model_pk'], model.pk)
+        self.assertEqual(kwargs['transcription_pk'], layer.pk)
 
-    # This test fails with an error because there isn't any default model for
-    # transcription and none is given
-    @unittest.expectedFailure
-    def test_process_transcribe(self):
+    @patch('core.models.DocumentPart.task')
+    def test_process_transcribe_needs_a_model(self, part_task):
         self.makeTranscriptionContent()
         self.client.force_login(self.part.document.owner)
-        uri = reverse('document-parts-process', kwargs={
-            'pk': self.part.document.pk})
-        parts = self.part.document.parts.all()
-        for part in parts:
-            part.workflow_state = part.WORKFLOW_STATE_CONVERTED
-            part.save()
+        response = self.process(self.part.document,
+                                task='transcribe',
+                                parts=[str(self.part.pk)])
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(part_task.called)
 
-        response = self.client.post(uri, {
-            'document': self.part.document.pk,
-            'parts': [str(part.pk) for part in parts],
-            'task': 'transcribe',
-            'transcription': None
-        }, follow=True)
-        self.assertEqual(response.status_code, 200)
-        part.refresh_from_db()
-        self.assertEqual(part.workflow_state, part.WORKFLOW_STATE_TRANSCRIBING)
-
-    @unittest.skip
-    def test_train_new_transcription_model(self):
+    @patch('core.models.OcrModel.train')
+    def test_train_new_transcription_model(self, model_train):
         self.makeTranscriptionContent()
-        self.client.force_login(self.part.document.owner)
-        uri = reverse('document-parts-process', kwargs={'pk': self.part.document.pk})
-        with self.assertNumQueries(27):
-            response = self.client.post(uri, {
-                'document': self.part.document.pk,
-                'transcription': self.transcription.pk,
-                'parts': [str(part.pk) for part in self.part.document.parts.all()],
-                'task': 'train',
-                'model_name': 'new_test_model'})
-            self.assertEqual(response.status_code, 200, response.content)
+        document = self.part.document
+        self.grant_training(document.owner)
+        self.client.force_login(document.owner)
+        response = self.process(document,
+                                task='train',
+                                transcription=self.transcription.pk,
+                                parts=[str(part.pk) for part in document.parts.all()],
+                                model_name='new_test_model')
+        self.assertEqual(response.status_code, 200, response.content)
+        model = OcrModel.objects.get(name='new_test_model')
+        self.assertEqual(model.job, OcrModel.MODEL_JOB_RECOGNIZE)
+        self.assertEqual(model.owner, document.owner)
+        self.assertEqual(model_train.call_args.args[1], self.transcription)
 
-    @unittest.expectedFailure
-    def test_train_existing_transcription_model(self):
+    @patch('core.models.OcrModel.train')
+    def test_train_from_existing_transcription_model_clones_it(self, model_train):
         self.makeTranscriptionContent()
-        model = self.factory.make_model(self.part.document)
+        document = self.part.document
+        model = self.factory.make_model(document, job=OcrModel.MODEL_JOB_RECOGNIZE)
+        self.grant_training(document.owner)
+        self.client.force_login(document.owner)
+        response = self.process(document,
+                                task='train',
+                                transcription=self.transcription.pk,
+                                parts=[str(part.pk) for part in document.parts.all()],
+                                model=model.pk,
+                                model_name='retrained')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(OcrModel.objects.filter(pk=model.pk).exists())
+        OcrModel.objects.get(name='retrained', job=OcrModel.MODEL_JOB_RECOGNIZE)
+        self.assertTrue(model_train.called)
+
+    @patch('core.models.OcrModel.segtrain')
+    def test_train_new_segmentation_model(self, model_segtrain):
+        self.part = self.factory.make_part()
+        part2 = self.factory.make_part(document=self.part.document)
+        document = self.part.document
+        self.grant_training(document.owner)
+        self.client.force_login(document.owner)
+        response = self.process(document,
+                                task='segtrain',
+                                parts=[str(self.part.pk), str(part2.pk)],
+                                model_name='new_seg_model')
+        self.assertEqual(response.status_code, 200, response.content)
+        model = OcrModel.objects.get(name='new_seg_model')
+        self.assertEqual(model.job, OcrModel.MODEL_JOB_SEGMENT)
+        self.assertEqual(model_segtrain.call_args.args[0], document)
+
+    @patch('core.models.OcrModel.segtrain')
+    def test_segtrain_needs_two_images(self, model_segtrain):
+        self.part = self.factory.make_part()
+        self.grant_training(self.part.document.owner)
         self.client.force_login(self.part.document.owner)
-        uri = reverse('document-parts-process', kwargs={'pk': self.part.document.pk})
-        with self.assertNumQueries(27):
-            response = self.client.post(uri, {
-                'document': self.part.document.pk,
-                'transcription': self.transcription.pk,
-                'parts': [str(part.pk) for part in self.part.document.parts.all()],
-                'task': 'train',
-                'train_model': model.pk})
-        self.assertEqual(response.status_code, 200)
-
-    @unittest.expectedFailure
-    def test_process_segment(self):
-        self.part = self.factory.make_part(image_asset='segmentation/cbad1.png')
-        self.client.force_login(self.part.document.owner)
-        uri = reverse('document-parts-process', kwargs={'pk': self.part.document.pk})
-        with self.assertNumQueries(77):
-            response = self.client.post(uri, {
-                'document': self.part.document.pk,
-                'parts': [str(self.part.pk)],
-                'task': 'segment'})
-            self.assertEqual(response.status_code, 200)
-            self.assertEqual(self.part.lines.count(), 19)
-
-    @unittest.skip
-    def test_train_new_segmentation_model(self):
-        self.part = self.factory.make_part(image_asset='segmentation/default.png')
-        baselines = [[[13, 31], [848, 37]], [[99, 93], [850, 106]], [[15, 157], [837, 165]]]
-        for baseline in baselines:
-            Line.objects.create(document_part=self.part, baseline=baseline)
-        self.part2 = self.factory.make_part(image_asset='segmentation/default2.png', document=self.part.document)
-        baselines = [[[24, 33], [225, 42], [376, 40], [524, 46], [657, 43], [731, 56]],
-                     [[52, 81], [701, 91]],
-                     [[51, 120], [233, 123], [360, 119], [673, 127], [722, 136]],
-                     [[5, 158], [155, 165], [305, 165], [540, 170], [554, 165], [689, 177], [733, 196]]]
-        for baseline in baselines:
-            Line.objects.create(document_part=self.part2, baseline=baseline)
-
-        self.client.force_login(self.part.document.owner)
-        uri = reverse('document-parts-process', kwargs={'pk': self.part.document.pk})
-        with self.assertNumQueries(14):
-            response = self.client.post(uri, {
-                'document': self.part.document.pk,
-                'parts': [str(self.part.pk), str(self.part2.pk)],
-                'task': 'segtrain',
-                'model_name': 'new_seg_model'
-            })
-            self.assertEqual(response.status_code, 200, response.content)
-            self.assertEqual(self.part.lines.count(), 3)
-
-    def test_train_existing_segmentation_model(self):
-        pass
+        response = self.process(self.part.document,
+                                task='segtrain',
+                                parts=[str(self.part.pk)],
+                                model_name='new_seg_model')
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(model_segtrain.called)
+        self.assertFalse(OcrModel.objects.exists())
 
     def test_align_task(self):
         """Unit tests for document alignment task"""

@@ -1,7 +1,12 @@
 stages:
   - test
   - build
+  - e2e
   - deploy
+
+default:
+  # a newer push to the same branch cancels this pipeline
+  interruptible: true
 
 lint:
   image: python:3.12
@@ -12,6 +17,18 @@ lint:
     - if: '$LANDING == null'
       when: on_success
     - when: never
+
+  variables:
+    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+    PRE_COMMIT_HOME: "$CI_PROJECT_DIR/.cache/pre-commit"
+
+  cache:
+    key:
+      files:
+        - .pre-commit-config.yaml
+    paths:
+      - .cache/pip
+      - .cache/pre-commit
 
   before_script:
     - pip install pre-commit
@@ -54,8 +71,10 @@ tests:
   #   - schedules
 
   script:
-    - pip install -r app/requirements.txt
-    - python app/manage.py test -v 2 users api versioning imports core escriptorium reporting
+    # tblib: lets --parallel workers send a failing test's traceback back
+    - pip install -r app/requirements.txt tblib
+    # one worker per CPU, each with its own database (see escriptorium/test_runner.py)
+    - python app/manage.py test --parallel -v 2 users api versioning imports core escriptorium reporting
 
 js-tests:
   stage: test
@@ -66,14 +85,17 @@ js-tests:
       when: on_success
     - when: never
 
-  cache:
-    key: "$CI_COMMIT_REF_SLUG-npm"
+  cache: &npm-cache
+    key:
+      prefix: npm
+      files:
+        - front/package-lock.json
     paths:
-      - front/node_modules/
+      - front/.npm/
 
   before_script:
     - cd front
-    - npm ci
+    - npm ci --cache .npm --prefer-offline --no-audit --no-fund
 
   script:
     - npm test
@@ -88,6 +110,8 @@ build:
       when: on_success
     - when: never
 
+  cache: *npm-cache
+
   artifacts:
     paths:
       - front/dist
@@ -95,13 +119,95 @@ build:
 
   before_script:
     - cd front
-    - npm ci
+    - npm ci --cache .npm --prefer-offline --no-audit --no-fund
 
   script:
     - npm run production
 
+e2e:
+  stage: e2e
+  image: registry.gitlab.com/scripta/escriptorium/base:kraken72-dfine044-r2
+  # the front built by the build job; starts as soon as it is done
+  needs: [build]
+
+  rules:
+    - if: '$CI_COMMIT_TAG !~ /^base-.*/ && $LANDING == null'
+      when: on_success
+    - when: never
+  services:
+    - postgres:15
+    - redis:alpine
+
+  variables:
+    REDIS_HOST: redis
+    REDIS_PORT: 6379
+    SQL_HOST: postgres
+    POSTGRES_DB: escriptorium
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+  cache:
+    # the same pip cache as the tests job
+    - paths:
+        - .cache/pip
+    # Node, npm and Chromium (see e2e/run.sh)
+    - key:
+        prefix: e2e
+        files:
+          - e2e/package-lock.json
+      paths:
+        - .cache/npm
+        - .cache/ms-playwright
+        - .cache/node-v*
+
+  script:
+    - pip install -r app/requirements.txt
+    - e2e/run.sh
+
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    # HTML report with the trace and video of each failed test, server logs
+    paths:
+      - e2e/report
+      - e2e/results
+      - e2e/logs
+    reports:
+      junit: e2e/results/junit.xml
+
+# The end-to-end tests too slow for every pipeline: real trainings run to
+# the end, the search with Elasticsearch (e2e/tests/nightly/). Runs in
+# scheduled pipelines, and in a pipeline run with the variable NIGHTLY=1.
+e2e-nightly:
+  extends: e2e
+
+  rules:
+    - if: '($CI_PIPELINE_SOURCE == "schedule" || $NIGHTLY == "1") && $LANDING == null'
+      when: on_success
+    - when: never
+  services:
+    - postgres:15
+    - redis:alpine
+    - name: elasticsearch:7.17.28
+      alias: elasticsearch
+      command: ["bin/elasticsearch", "-Ediscovery.type=single-node", "-Expack.security.enabled=false"]
+      variables:
+        ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+
+  variables:
+    # the nightly tests only (see e2e/playwright.config.ts)
+    E2E_NIGHTLY: "1"
+    DISABLE_ELASTICSEARCH: "False"
+    ELASTICSEARCH_URL: http://elasticsearch:9200
+    # a few seconds to a minute a training on the CPU, instead of kraken's
+    # early stopping
+    KRAKEN_TRAINING_EPOCHS: "2"
+
 .docker-build:
   stage: build
+  # nothing to wait for: the image doesn't use the other jobs' output
+  needs: []
   image: docker:24.0.7
   rules:
     # skip when building gitlab pages
@@ -131,7 +237,6 @@ docker-build-app:
     # images are built on the privileged runner, which only takes protected branches and tags
     - if: '$CI_COMMIT_REF_PROTECTED == "true"'
       when: on_success
-    - when: never
   script:
     - ci/build.sh app
 
@@ -144,7 +249,6 @@ docker-build-exim:
     # images are built on the privileged runner, which only takes protected branches and tags
     - if: '$CI_COMMIT_REF_PROTECTED == "true"'
       when: on_success
-    - when: never
   script:
     - ci/build.sh exim
 
@@ -157,7 +261,6 @@ docker-build-nginx:
     # images are built on the privileged runner, which only takes protected branches and tags
     - if: '$CI_COMMIT_REF_PROTECTED == "true"'
       when: on_success
-    - when: never
   script:
     - ci/build.sh nginx
 

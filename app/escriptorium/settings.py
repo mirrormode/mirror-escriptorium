@@ -494,6 +494,9 @@ KRAKEN_TRAINING_BATCH_SIZE = _int_env('KRAKEN_TRAINING_BATCH_SIZE')
 KRAKEN_TRAINING_BATCH_SIZE_VGSL = _int_env('KRAKEN_TRAINING_BATCH_SIZE_VGSL')
 KRAKEN_TRAINING_BATCH_SIZE_PPOCR = _int_env('KRAKEN_TRAINING_BATCH_SIZE_PPOCR')
 KRAKEN_TRAINING_BATCH_SIZE_DFINE = _int_env('KRAKEN_TRAINING_BATCH_SIZE_DFINE')
+# a fixed number of epochs for every training, instead of kraken's early stopping
+# (the nightly end-to-end job sets it to keep its trainings short)
+KRAKEN_TRAINING_EPOCHS = _int_env('KRAKEN_TRAINING_EPOCHS')
 KRAKEN_INFERENCE_DEVICE = os.getenv('KRAKEN_INFERENCE_DEVICE', 'cpu')
 
 REST_FRAMEWORK = {

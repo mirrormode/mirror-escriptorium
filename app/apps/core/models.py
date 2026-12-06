@@ -1480,7 +1480,7 @@ class DocumentPart(ExportModelOperationsMixin("DocumentPart"), CascadeUpdate, Or
         if not getattr(settings, "COMPRESS_ENABLE", True):
             return
         filename, extension = os.path.splitext(self.image.file.name)
-        if extension != "png":
+        if extension != ".png":
             return
         opti_name = filename + "_opti.png"
         try:
@@ -1861,12 +1861,22 @@ class DocumentPart(ExportModelOperationsMixin("DocumentPart"), CascadeUpdate, Or
                 line.save()
 
 
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
 def validate_polygon(value):
+    """A non-empty list of [x, y] points.
+
+    A string is refused too: indexing and len() work on it, so a box sent
+    as JSON text would otherwise be stored as text.
+    """
     if value is None:
         return
-    try:
-        value[0][0]
-    except (TypeError, KeyError, IndexError):
+    if not (isinstance(value, (list, tuple)) and value
+            and all(isinstance(point, (list, tuple)) and len(point) == 2
+                    and all(_is_number(c) for c in point)
+                    for point in value)):
         raise ValidationError(
             _("%(value)s is not a polygon - a 2 dimensional array."),
             params={"value": value},

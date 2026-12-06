@@ -1,4 +1,5 @@
 import os
+import tempfile
 from io import BytesIO
 from unittest.mock import Mock, patch
 from zipfile import ZipFile
@@ -25,6 +26,7 @@ from imports.parsers import (
     make_parser,
     safe_xml_parser,
 )
+from imports.tests.test_fetch import resolves_to
 from reporting.models import TaskReport
 
 SAMPLES_DIR = os.path.join(
@@ -182,17 +184,17 @@ class METSZipParserTestCase(CoreFactoryTestCase):
         )
 
     def test_parse_no_mets_in_archive(self):
-        archive_path = f"{SAMPLES_DIR}/archive_without_mets.zip"
-        with ZipFile(archive_path, 'w') as archive:
-            archive.write(f"{SAMPLES_DIR}/alto_export_full_part1.xml", "test.xml")
+        with tempfile.TemporaryDirectory() as tmp:
+            archive_path = os.path.join(tmp, "archive_without_mets.zip")
+            with ZipFile(archive_path, 'w') as archive:
+                archive.write(f"{SAMPLES_DIR}/alto_export_full_part1.xml", "test.xml")
 
-        parser = METSZipParser(self.document, archive_path, self.report)
-        with self.assertRaises(ParseError) as context:
-            list(parser.parse())
+            parser = METSZipParser(self.document, archive_path, self.report)
+            with self.assertRaises(ParseError) as context:
+                list(parser.parse())
 
-        self.assertTrue("Couldn't find the METS file that should be there to define the archive." in str(context.exception))
-
-        os.remove(f"{SAMPLES_DIR}/archive_without_mets.zip")
+        self.assertIn("Couldn't find the METS file that should be there to define the archive.",
+                      str(context.exception))
 
     @patch("imports.mets.METSProcessor.process")
     def test_parse_error_during_mets_processing(self, mock_process):
@@ -319,27 +321,20 @@ class ExternalEntityTestCase(CoreFactoryTestCase):
             etree.parse(self.make_upload(nested), safe_xml_parser())
 
 
-def resolves_to(*addresses):
-    """Stand in for getaddrinfo so the tests don't depend on real DNS."""
-    def fake(host, port, **kwargs):
-        return [(2, 1, 6, '', (address, port or 80)) for address in addresses]
-    return fake
-
-
 @override_settings(IMPORT_ALLOWED_DOMAINS=['*'],
                    IMPORT_ALLOW_PRIVATE_ADDRESSES=False)
 class IIIFImageFetchTestCase(SimpleTestCase):
     """The image urls come out of the manifest, so they get the same target
     validation as the uri the import form takes."""
 
-    @patch('socket.getaddrinfo', resolves_to('127.0.0.1'))
+    @patch('imports.fetch.resolve', resolves_to('127.0.0.1'))
     @patch('imports.parsers.requests.get')
     def test_loopback_image_is_refused(self, requests_get):
         with self.assertRaises(DownloadError):
             IIIFManifestParser.get_image('http://images.example.com/x/full/full/0/default.jpg')
         self.assertFalse(requests_get.called)
 
-    @patch('socket.getaddrinfo', resolves_to('169.254.169.254'))
+    @patch('imports.fetch.resolve', resolves_to('169.254.169.254'))
     @patch('imports.parsers.requests.get')
     def test_link_local_image_is_refused(self, requests_get):
         with self.assertRaises(DownloadError):
@@ -352,7 +347,7 @@ class IIIFImageFetchTestCase(SimpleTestCase):
             IIIFManifestParser.get_image('file:///etc/hostname')
         self.assertFalse(requests_get.called)
 
-    @patch('socket.getaddrinfo', resolves_to('93.184.216.34'))
+    @patch('imports.fetch.resolve', resolves_to('93.184.216.34'))
     @patch('imports.parsers.requests.get')
     def test_public_image_is_fetched(self, requests_get):
         requests_get.return_value = Mock(status_code=200, headers={},
@@ -363,7 +358,7 @@ class IIIFImageFetchTestCase(SimpleTestCase):
         # TLS verification is no longer disabled
         self.assertNotIn('verify', requests_get.call_args.kwargs)
 
-    @patch('socket.getaddrinfo', resolves_to('93.184.216.34'))
+    @patch('imports.fetch.resolve', resolves_to('93.184.216.34'))
     @patch('imports.parsers.requests.get')
     def test_a_manifest_host_allowlist_does_not_block_images(self, requests_get):
         # a manifest on one host routinely points at images on another, so the

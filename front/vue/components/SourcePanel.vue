@@ -162,6 +162,7 @@ import { groupBy } from "lodash";
 import { mapState } from "vuex";
 import { BasePanel , AnnoPanel } from "../../src/editor/mixins.js";
 import { Annotorious } from "@recogito/annotorious";
+import { Dropdown as VDropdown } from "floating-vue";
 import EditorToolbar from "./EditorToolbar/EditorToolbar.vue";
 
 // eslint-disable-next-line max-len
@@ -171,6 +172,7 @@ const polygonRegExp = new RegExp(/(?<x>\d+)(?:\.\d+)?,(?<y>\d+)(?:\.\d+)?/g);
 export default {
     components: {
         EditorToolbar,
+        VDropdown,
     },
     mixins: [BasePanel, AnnoPanel],
     props: {

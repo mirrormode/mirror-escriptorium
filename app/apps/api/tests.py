@@ -4,34 +4,41 @@ but only our own layer on top of it.
 So no need to test the content unless there is some magic in the serializer.
 """
 
+import os
 import tempfile
-import unittest
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from core.models import (
+    AnnotationComponent,
+    AnnotationTaxonomy,
     Block,
     BlockType,
     Document,
     DocumentMetadata,
     DocumentPart,
     DocumentTag,
+    ImageAnnotation,
     Line,
     LineTranscription,
     LineType,
     Metadata,
     OcrModel,
+    Project,
     ProjectTag,
+    TextAnnotation,
     TextualWitness,
     Transcription,
     VirtualCollection,
 )
 from core.tests.factory import CoreFactoryTestCase
-from reporting.models import TaskGroup, TaskReport
+from reporting.models import Download, TaskGroup, TaskReport
 
 
 class UserViewSetTestCase(CoreFactoryTestCase):
@@ -55,6 +62,7 @@ class UserViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(5):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['username'], self.user.username)
 
     def test_only_admins_see_everyone(self):
         self.client.force_login(self.user)
@@ -81,6 +89,7 @@ class UserViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(4):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual([t['name'] for t in resp.json()['results']], ['test-tag'])
 
     def test_create_project_tag(self):
         self.client.force_login(self.user)
@@ -92,6 +101,8 @@ class UserViewSetTestCase(CoreFactoryTestCase):
                 'color': '#123456'
             })
             self.assertEqual(resp.status_code, 201, resp.content)
+        tag = ProjectTag.objects.get(user=self.user)
+        self.assertEqual((tag.name, tag.color), ('test-tag', '#123456'))
 
     def test_get_current_user(self):
         uri = reverse('api:user-current')
@@ -163,6 +174,7 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(14):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200)
+        self.assertIn(self.doc.pk, [d['pk'] for d in resp.json()['results']])
 
     def test_detail(self):
         self.client.force_login(self.doc.owner)
@@ -171,6 +183,8 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(10):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['pk'], self.doc.pk)
+        self.assertEqual(resp.json()['name'], self.doc.name)
 
     def test_perm(self):
         user = self.factory.make_user()
@@ -279,9 +293,10 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
         self.assertEqual(resp.status_code, 201)
         self.assertEqual(resp.data['shared_with_users'][0]['pk'], user.pk)
 
-    @unittest.skip
-    def test_segtrain_new_model(self):
-        # This test breaks CI as it consumes too many resources
+    @patch('api.serializers.segtrain')
+    def test_segtrain_new_model(self, mock_segtrain):
+        self.doc.owner.user_permissions.add(
+            Permission.objects.get(content_type__app_label='core', codename='can_train'))
         self.client.force_login(self.doc.owner)
         uri = reverse('api:document-segtrain', kwargs={'pk': self.doc.pk})
         resp = self.client.post(uri, data={
@@ -289,11 +304,18 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
             'model_name': 'new model'
         })
         self.assertEqual(resp.status_code, 200, resp.content)
-        self.assertEqual(OcrModel.objects.count(), 1)
-        self.assertEqual(OcrModel.objects.first().name, "new model")
+        model = OcrModel.objects.get()
+        self.assertEqual(model.name, 'new model')
+        self.assertEqual(model.job, OcrModel.MODEL_JOB_SEGMENT)
+        self.assertTrue(model.ocr_model_documents.filter(document=self.doc).exists())
+        kwargs = mock_segtrain.delay.call_args.kwargs
+        self.assertEqual(kwargs['model_pk'], model.pk)
+        self.assertEqual(kwargs['part_pks'], [self.part.pk, self.part2.pk])
 
-    @unittest.expectedFailure
-    def test_segtrain_existing_model_rename(self):
+    @patch('api.serializers.segtrain')
+    def test_segtrain_from_existing_model_clones_it(self, mock_segtrain):
+        self.doc.owner.user_permissions.add(
+            Permission.objects.get(content_type__app_label='core', codename='can_train'))
         self.client.force_login(self.doc.owner)
         model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_SEGMENT)
         uri = reverse('api:document-segtrain', kwargs={'pk': self.doc.pk})
@@ -304,21 +326,14 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
         })
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(OcrModel.objects.count(), 2)
+        clone = OcrModel.objects.exclude(pk=model.pk).get()
+        self.assertEqual(clone.name, 'test new model')
+        self.assertEqual(mock_segtrain.delay.call_args.kwargs['model_pk'], clone.pk)
 
-    @unittest.expectedFailure
-    def test_segment(self):
-        uri = reverse('api:document-segment', kwargs={'pk': self.doc.pk})
-        self.client.force_login(self.doc.owner)
-        model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_SEGMENT)
-        resp = self.client.post(uri, data={
-            'parts': [self.part.pk, self.part2.pk],
-            'seg_steps': 'both',
-            'model': model.pk,
-        })
-        self.assertEqual(resp.status_code, 200)
-
-    @unittest.skip
-    def test_train_new_model(self):
+    @patch('api.serializers.train')
+    def test_train_new_model(self, mock_train):
+        self.doc.owner.user_permissions.add(
+            Permission.objects.get(content_type__app_label='core', codename='can_train'))
         self.client.force_login(self.doc.owner)
         uri = reverse('api:document-train', kwargs={'pk': self.doc.pk})
         resp = self.client.post(uri, data={
@@ -326,85 +341,59 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
             'model_name': 'testing new model',
             'transcription': self.transcription.pk
         })
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(self.doc.ocr_models.filter(job=OcrModel.MODEL_JOB_RECOGNIZE).count(), 1)
-
-    @unittest.expectedFailure
-    def test_transcribe(self):
-        trans = Transcription.objects.create(document=self.part.document)
-
-        self.client.force_login(self.doc.owner)
-        model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_RECOGNIZE)
-        uri = reverse('api:document-transcribe', kwargs={'pk': self.doc.pk})
-        resp = self.client.post(uri, data={
-            'parts': [self.part.pk, self.part2.pk],
-            'model': model.pk,
-            'transcription': trans.pk
-        })
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.content, b'{"status":"ok"}')
-        # won't work with dummy model and image
-        # self.assertEqual(LineTranscription.objects.filter(transcription=trans).count(), 2)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        model = self.doc.ocr_models.get(job=OcrModel.MODEL_JOB_RECOGNIZE)
+        self.assertEqual(model.name, 'testing new model')
+        kwargs = mock_train.delay.call_args.kwargs
+        self.assertEqual(kwargs['model_pk'], model.pk)
+        self.assertEqual(kwargs['transcription_pk'], self.transcription.pk)
 
     @patch('api.serializers.segment')
-    def test_segment_routes_to_default_queue_for_regular_model(self, mock_segment):
+    def test_segment_routing(self, mock_segment):
         self.client.force_login(self.doc.owner)
         model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_SEGMENT)
         uri = reverse('api:document-segment', kwargs={'pk': self.doc.pk})
-        resp = self.client.post(uri, data={
-            'parts': [self.part.pk, self.part2.pk],
-            'seg_steps': 'both',
-            'model': model.pk,
-        })
-        self.assertEqual(resp.status_code, 200, resp.content)
-        mock_segment.si.return_value.apply_async.assert_called_with(queue=None)
-
-    @patch('api.serializers.segment')
-    def test_segment_routes_to_intensive_inference_queue_for_dfine_model(self, mock_segment):
-        self.client.force_login(self.doc.owner)
-        model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_SEGMENT)
-        model.architecture = 'DFINEModel'
-        model.save()
-        uri = reverse('api:document-segment', kwargs={'pk': self.doc.pk})
-        resp = self.client.post(uri, data={
-            'parts': [self.part.pk, self.part2.pk],
-            'seg_steps': 'both',
-            'model': model.pk,
-        })
-        self.assertEqual(resp.status_code, 200, resp.content)
-        mock_segment.si.return_value.apply_async.assert_called_with(queue='intensive-inference')
+        for architecture, queue in ((None, None), ('DFINEModel', 'intensive-inference')):
+            with self.subTest(architecture=architecture):
+                mock_segment.reset_mock()
+                model.architecture = architecture
+                model.save()
+                resp = self.client.post(uri, data={
+                    'parts': [self.part.pk, self.part2.pk],
+                    'steps': 'lines',
+                    'model': model.pk,
+                })
+                self.assertEqual(resp.status_code, 200, resp.content)
+                # parts are sent in batches: gather every call
+                calls = [c.kwargs for c in mock_segment.si.call_args_list]
+                self.assertEqual({c['steps'] for c in calls}, {'lines'})
+                self.assertEqual({c['model_pk'] for c in calls}, {model.pk})
+                self.assertCountEqual([pk for c in calls for pk in c['instance_pks']],
+                                      [self.part.pk, self.part2.pk])
+                mock_segment.si.return_value.apply_async.assert_called_with(queue=queue)
 
     @patch('api.serializers.transcribe')
-    def test_transcribe_routes_to_default_queue_for_regular_model(self, mock_transcribe):
+    def test_transcribe_routing(self, mock_transcribe):
         trans = Transcription.objects.create(document=self.part.document)
         self.client.force_login(self.doc.owner)
         model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_RECOGNIZE)
         uri = reverse('api:document-transcribe', kwargs={'pk': self.doc.pk})
-        resp = self.client.post(uri, data={
-            'parts': [self.part.pk, self.part2.pk],
-            'model': model.pk,
-            'transcription': trans.pk
-        })
-        self.assertEqual(resp.status_code, 200, resp.content)
-        mock_transcribe.si.return_value.apply_async.assert_called_with(queue=None)
+        for architecture, queue in ((None, None), ('DFINEModel', 'intensive-inference')):
+            with self.subTest(architecture=architecture):
+                mock_transcribe.reset_mock()
+                model.architecture = architecture
+                model.save()
+                resp = self.client.post(uri, data={
+                    'parts': [self.part.pk, self.part2.pk],
+                    'model': model.pk,
+                    'transcription': trans.pk
+                })
+                self.assertEqual(resp.status_code, 200, resp.content)
+                mock_transcribe.si.return_value.apply_async.assert_called_with(queue=queue)
 
-    @patch('api.serializers.transcribe')
-    def test_transcribe_routes_to_intensive_inference_queue_for_dfine_model(self, mock_transcribe):
-        trans = Transcription.objects.create(document=self.part.document)
-        self.client.force_login(self.doc.owner)
-        model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_RECOGNIZE)
-        model.architecture = 'DFINEModel'
-        model.save()
-        uri = reverse('api:document-transcribe', kwargs={'pk': self.doc.pk})
-        resp = self.client.post(uri, data={
-            'parts': [self.part.pk, self.part2.pk],
-            'model': model.pk,
-            'transcription': trans.pk
-        })
-        self.assertEqual(resp.status_code, 200, resp.content)
-        mock_transcribe.si.return_value.apply_async.assert_called_with(queue='intensive-inference')
-
-    def test_align(self):
+    @patch('core.models.align')
+    def test_align(self, mock_align):
+        # the alignment itself (passim) is covered in core.tests.test_models
         self.client.force_login(self.doc.owner)
         uri = reverse('api:document-align', kwargs={'pk': self.doc.pk})
 
@@ -428,6 +417,12 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
         })
 
         self.assertEqual(resp.status_code, 200, resp.content)
+        kwargs = mock_align.delay.call_args.kwargs
+        self.assertEqual(kwargs['document_pk'], self.doc.pk)
+        self.assertCountEqual(kwargs['part_pks'], [self.part.pk, self.part2.pk])
+        self.assertEqual(kwargs['witness_pk'], witness.pk)
+        self.assertEqual(kwargs['n_gram'], 2)
+        self.assertEqual(kwargs['layer_name'], 'example')
 
     def test_list_document_with_tasks(self):
         # Creating a new Document that self.doc.owner shouldn't see
@@ -619,67 +614,8 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
             'detail': 'You do not have permission to perform this action.'
         })
 
-    @patch('escriptorium.celery.app.control.revoke')
-    def test_cancel_all_tasks_for_document(self, mock_revoke):
-        self.client.force_login(self.doc.owner)
-
-        # Simulating a pending task
-        report = self.doc.reports.create(user=self.doc.owner, label="Fake report", task_id="11111", method="core.tasks.train")
-
-        # Simulating a running training task
-        report2 = self.doc.reports.create(user=self.doc.owner, label="Fake report", task_id="22222", method="core.tasks.train")
-        report2.start()
-        model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_SEGMENT)
-        model.training = True
-        model.save()
-
-        # Asserting that there is a running task on self.doc
-        resp = self.client.get(reverse('api:document-tasks'))
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json()['results'], [{
-            'pk': self.doc.pk,
-            'name': self.doc.name,
-            'owner': self.doc.owner.username,
-            'tasks_stats': {'Queued': 1, 'Running': 1, 'Crashed': 0, 'Finished': 0, 'Canceled': 0},
-            'last_started_task': self.doc.reports.filter(started_at__isnull=False).latest('started_at').started_at.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-        }])
-
-        # Stopping all tasks on self.doc
-        def fake_revoke(id, terminate=False):
-            if id == "11111":
-                report.error('Canceled by celery')
-            else:
-                report2.error('Canceled by celery')
-
-        mock_revoke.side_effect = fake_revoke
-        with self.assertNumQueries(16):
-            resp = self.client.post(reverse('api:document-cancel-tasks', kwargs={'pk': self.doc.pk}))
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json(), {
-            'status': 'canceled',
-            'details': f'Canceled 2 pending/running tasks linked to document {self.doc.name}.'
-        })
-        self.assertEqual(mock_revoke.call_count, 2)
-
-        # Assert that there is no more tasks running on self.doc
-        resp = self.client.get(reverse('api:document-tasks'))
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json()['results'], [{
-            'pk': self.doc.pk,
-            'name': self.doc.name,
-            'owner': self.doc.owner.username,
-            'tasks_stats': {'Queued': 0, 'Running': 0, 'Crashed': 0, 'Finished': 0, 'Canceled': 2},
-            'last_started_task': self.doc.reports.filter(started_at__isnull=False).latest('started_at').started_at.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-        }])
-        model.refresh_from_db()
-        self.assertEqual(model.training, False)
-
-    @patch('escriptorium.celery.app.control.revoke')
-    def test_cancel_all_tasks_for_document_staff_user(self, mock_revoke):
-        # This user doesn't own self.doc but can cancel all of its tasks since he is a staff member
-        user = self.factory.make_user()
-        user.is_staff = True
-        user.save()
+    def check_cancel_all_tasks(self, user, mock_revoke, num_queries):
+        """Queue one task and run another on self.doc, cancel both as `user`."""
         self.client.force_login(user)
 
         # Simulating a pending task
@@ -711,7 +647,7 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
                 report2.error('Canceled by celery')
 
         mock_revoke.side_effect = fake_revoke
-        with self.assertNumQueries(15):
+        with self.assertNumQueries(num_queries):
             resp = self.client.post(reverse('api:document-cancel-tasks', kwargs={'pk': self.doc.pk}))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json(), {
@@ -732,6 +668,16 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
         }])
         model.refresh_from_db()
         self.assertEqual(model.training, False)
+
+    @patch('escriptorium.celery.app.control.revoke')
+    def test_cancel_all_tasks_for_document(self, mock_revoke):
+        self.check_cancel_all_tasks(self.doc.owner, mock_revoke, num_queries=16)
+
+    @patch('escriptorium.celery.app.control.revoke')
+    def test_cancel_all_tasks_for_document_staff_user(self, mock_revoke):
+        # a staff member can cancel the tasks of a document they don't own
+        staff = self.factory.make_user(is_staff=True)
+        self.check_cancel_all_tasks(staff, mock_revoke, num_queries=15)
 
     def test_task_group(self):
         # make fake reports
@@ -938,6 +884,8 @@ class PartViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(9):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200)
+        self.assertEqual({p['pk'] for p in resp.json()['results']},
+                         {self.part.pk, self.part2.pk})
 
     def test_list_perm(self):
         user = self.factory.make_user()
@@ -956,6 +904,7 @@ class PartViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(11):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['pk'], self.part.pk)
 
     def test_detail_perm(self):
         user = self.factory.make_user()
@@ -979,6 +928,9 @@ class PartViewSetTestCase(CoreFactoryTestCase):
                 'image': SimpleUploadedFile(
                     'test.png', img.read())})
         self.assertEqual(resp.status_code, 201)
+        self.assertEqual(self.part.document.parts.count(), 3)
+        self.assertEqual(self.part.document.parts.get(pk=resp.json()['pk']).original_filename,
+                         'test.png')
 
     @override_settings(THUMBNAIL_ENABLE=False)
     def test_update(self):
@@ -988,9 +940,11 @@ class PartViewSetTestCase(CoreFactoryTestCase):
                               'pk': self.part.pk})
         with self.assertNumQueries(11):
             resp = self.client.patch(
-                uri, {'transcription_progress': 50},
+                uri, {'name': 'renamed', 'comments': 'a note'},
                 content_type='application/json')
             self.assertEqual(resp.status_code, 200, resp.content)
+        self.part.refresh_from_db()
+        self.assertEqual((self.part.name, self.part.comments), ('renamed', 'a note'))
 
     def test_move(self):
         self.client.force_login(self.user)
@@ -1046,6 +1000,9 @@ class DocumentMetadataTestCase(CoreFactoryTestCase):
                 'value': 'testnewval'
             }, content_type='application/json')
         self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertTrue(DocumentMetadata.objects.filter(document=self.doc,
+                                                        key__name='testnewkey',
+                                                        value='testnewval').exists())
 
 
 class BlockViewSetTestCase(CoreFactoryTestCase):
@@ -1068,6 +1025,7 @@ class BlockViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(4):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['pk'], self.block.pk)
 
     def test_list(self):
         self.client.force_login(self.user)
@@ -1077,6 +1035,7 @@ class BlockViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(5):
             resp = self.client.get(uri)
         self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['count'], 2)
 
     def test_create(self):
         self.client.force_login(self.user)
@@ -1095,6 +1054,9 @@ class BlockViewSetTestCase(CoreFactoryTestCase):
                 'box': '[[10,10], [20,20], [50,50]]'
             })
         self.assertEqual(resp.status_code, 201, resp.content)
+        block = Block.objects.get(pk=resp.json()['pk'])
+        self.assertEqual(block.document_part, self.part)
+        self.assertEqual(block.box, [[10, 10], [20, 20], [50, 50]])
 
     def test_update(self):
         self.client.force_login(self.user)
@@ -1104,9 +1066,28 @@ class BlockViewSetTestCase(CoreFactoryTestCase):
                               'pk': self.block.pk})
         with self.assertNumQueries(12):
             resp = self.client.patch(uri, {
-                'box': '[[100,100], [150,150]]'
+                'box': [[100, 100], [150, 100], [150, 150]]
             }, content_type='application/json')
         self.assertEqual(resp.status_code, 200, resp.content)
+        self.block.refresh_from_db()
+        self.assertEqual(self.block.box, [[100, 100], [150, 100], [150, 150]])
+
+    def test_update_refuses_a_box_that_is_not_a_polygon(self):
+        self.client.force_login(self.user)
+        uri = reverse('api:block-detail',
+                      kwargs={'document_pk': self.part.document.pk,
+                              'part_pk': self.part.pk,
+                              'pk': self.block.pk})
+        original = self.block.box
+        for box in ('[[100,100], [150,100], [150,150]]',  # JSON text, not a list
+                    [[100, 100], [150, 150]],  # 2 points
+                    [[100, 100], [150, 'x'], [150, 150]],
+                    [100, 100, 150, 150]):
+            with self.subTest(box=box):
+                resp = self.client.patch(uri, {'box': box}, content_type='application/json')
+                self.assertEqual(resp.status_code, 400, resp.content)
+        self.block.refresh_from_db()
+        self.assertEqual(self.block.box, original)
 
     def test_delete(self):
         self.client.force_login(self.user)
@@ -1207,11 +1188,11 @@ class LineViewSetTestCase(CoreFactoryTestCase):
                               'pk': self.line.pk})
         with self.assertNumQueries(13):
             resp = self.client.patch(uri, {
-                'baseline': '[[100,100], [150,150]]'
+                'baseline': [[100, 100], [150, 150]]
             }, content_type='application/json')
-            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.status_code, 200, resp.content)
         self.line.refresh_from_db()
-        self.assertEqual(self.line.baseline, '[[100,100], [150,150]]')
+        self.assertEqual(self.line.baseline, [[100, 100], [150, 150]])
 
     def test_bulk_delete(self):
         self.client.force_login(self.user)
@@ -1219,7 +1200,7 @@ class LineViewSetTestCase(CoreFactoryTestCase):
                       kwargs={'document_pk': self.part.document.pk, 'part_pk': self.part.pk})
         # +1 over the unscoped version: the queryset now runs the document
         # permission check instead of deleting straight off Line.objects
-        with self.assertNumQueries(13):
+        with self.assertNumQueries(11):
             resp = self.client.post(uri, {'lines': [self.line.pk]},
                                     content_type='application/json')
         self.assertEqual(Line.objects.count(), 2)
@@ -1232,17 +1213,17 @@ class LineViewSetTestCase(CoreFactoryTestCase):
         with self.assertNumQueries(23):
             resp = self.client.put(uri, {'lines': [
                 {'pk': self.line.pk,
-                 'mask': '[[60, 40], [60, 50], [90, 50], [90, 40]]',
+                 'mask': [[60, 40], [60, 50], [90, 50], [90, 40]],
                  'region': None},
                 {'pk': self.line2.pk,
-                 'mask': '[[50, 40], [50, 30], [70, 30], [70, 40]]',
+                 'mask': [[50, 40], [50, 30], [70, 30], [70, 40]],
                  'region': self.block.pk}
             ]}, content_type='application/json')
         self.assertEqual(resp.status_code, 200, resp.content)
         self.line.refresh_from_db()
         self.line2.refresh_from_db()
-        self.assertEqual(self.line.mask, '[[60, 40], [60, 50], [90, 50], [90, 40]]')
-        self.assertEqual(self.line2.mask, '[[50, 40], [50, 30], [70, 30], [70, 40]]')
+        self.assertEqual(self.line.mask, [[60, 40], [60, 50], [90, 50], [90, 40]])
+        self.assertEqual(self.line2.mask, [[50, 40], [50, 30], [70, 30], [70, 40]])
 
     def test_bulk_update_order(self):
         order1, order2 = self.line.order, self.line2.order
@@ -1421,6 +1402,8 @@ class LineTranscriptionViewSetTestCase(CoreFactoryTestCase):
                 'content': 'update'
             }, content_type='application/json')
         self.assertEqual(resp.status_code, 200)
+        self.lt.refresh_from_db()
+        self.assertEqual(self.lt.content, 'update')
 
     def test_create(self):
         self.client.force_login(self.user)
@@ -1436,6 +1419,9 @@ class LineTranscriptionViewSetTestCase(CoreFactoryTestCase):
                 'content': 'new'
             }, content_type='application/json')
         self.assertEqual(resp.status_code, 201)
+        self.assertEqual(LineTranscription.objects.get(line=self.line2,
+                                                       transcription=self.transcription).content,
+                         'new')
 
     def test_new_version(self):
         self.client.force_login(self.user)
@@ -1474,6 +1460,10 @@ class LineTranscriptionViewSetTestCase(CoreFactoryTestCase):
                      'content': 'new transcription 2'},
                 ]}, content_type='application/json')
             self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            dict(ll.transcriptions.values_list('transcription', 'content')),
+            {self.transcription.pk: 'new transcription',
+             self.transcription2.pk: 'new transcription 2'})
 
     def test_bulk_update(self):
         self.client.force_login(self.user)
@@ -1706,6 +1696,9 @@ class OcrModelViewSetTestCase(CoreFactoryTestCase):
                                       'job': 'Segment',
                                       'file': model})
         self.assertEqual(resp.status_code, 201)
+        model = OcrModel.objects.get(name='test_model')
+        self.assertEqual(model.owner, self.user)
+        self.assertEqual(model.job, OcrModel.MODEL_JOB_SEGMENT)
 
     def test_shared_user(self):
         doc = self.factory.make_document()
@@ -1767,6 +1760,7 @@ class ProjectViewSetTestCase(CoreFactoryTestCase):
         uri = reverse('api:project-list')
         resp = self.client.post(uri, {'name': 'test proj'})
         self.assertEqual(resp.status_code, 201)
+        self.assertEqual(Project.objects.get(name='test proj').owner, self.project.owner)
 
     def test_create_with_long_name(self):
         self.client.force_login(self.project.owner)
@@ -1795,7 +1789,7 @@ class ProjectViewSetTestCase(CoreFactoryTestCase):
         tag = self.factory.make_project_tag(user=self.project.owner)
         self.client.force_login(self.project.owner)
         uri = reverse('api:project-detail', kwargs={'pk': self.project.pk})
-        with self.assertNumQueries(13):
+        with self.assertNumQueries(11):
             resp = self.client.patch(uri, {
                 'tags': [tag.pk]
             }, content_type='application/json')
@@ -1810,7 +1804,7 @@ class ProjectViewSetTestCase(CoreFactoryTestCase):
         self.assertEqual(self.project.tags.count(), 2)
         self.client.force_login(self.project.owner)
         uri = reverse('api:project-detail', kwargs={'pk': self.project.pk})
-        with self.assertNumQueries(13):
+        with self.assertNumQueries(11):
             resp = self.client.patch(uri, {
                 'tags': [tag2.pk]
             }, content_type='application/json')
@@ -2061,9 +2055,13 @@ class PkScopingTestCase(CoreFactoryTestCase):
             content_type='application/json')
 
     def test_line_bulk_delete_is_scoped_to_the_part(self):
-        resp = self.call('api:line-bulk-delete', {'lines': [self.other_line.pk]})
+        mine = Line.objects.create(document_part=self.mine, baseline=[[0, 0], [10, 10]])
+        resp = self.call('api:line-bulk-delete', {'lines': [mine.pk, self.other_line.pk]})
+        self.assertLess(resp.status_code, 500, resp.content)
         self.assertTrue(Line.objects.filter(pk=self.other_line.pk).exists())
         self.assertNotIn(b'other content', resp.content)
+        # the caller's own line in the same request is deleted
+        self.assertFalse(Line.objects.filter(pk=mine.pk).exists())
 
     def test_line_merge_is_scoped_to_the_part(self):
         resp = self.call('api:line-merge',
@@ -2081,10 +2079,13 @@ class PkScopingTestCase(CoreFactoryTestCase):
 
     def test_line_bulk_create_ignores_payload_part(self):
         # document_part in the body must not override the part in the URL
-        self.call('api:line-bulk-create',
-                  {'lines': [{'document_part': self.theirs.pk,
-                              'baseline': [[1, 1], [2, 2]]}]})
+        resp = self.call('api:line-bulk-create',
+                         {'lines': [{'document_part': self.theirs.pk,
+                                     'baseline': [[1, 1], [2, 2]]}]})
+        self.assertLess(resp.status_code, 300, resp.content)
         self.assertEqual(Line.objects.filter(document_part=self.theirs).count(), 2)
+        # the line went to the part in the URL
+        self.assertEqual(Line.objects.filter(document_part=self.mine).count(), 1)
 
     def test_line_bulk_create_requires_a_part_of_the_document(self):
         # a document_pk paired with a part_pk from another document
@@ -2106,10 +2107,18 @@ class PkScopingTestCase(CoreFactoryTestCase):
         self.assertEqual(self.other_lt.content, 'other content')
 
     def test_lt_bulk_delete_is_scoped_to_the_part(self):
-        self.call('api:linetranscription-bulk-delete',
-                  {'lines': [self.other_lt.pk]})
+        line = Line.objects.create(document_part=self.mine, baseline=[[0, 0], [10, 10]])
+        mine = line.transcriptions.create(
+            transcription=self.mine.document.transcriptions.first(), content='mine')
+        resp = self.call('api:linetranscription-bulk-delete',
+                         {'lines': [mine.pk, self.other_lt.pk]})
+        self.assertLess(resp.status_code, 500, resp.content)
         self.other_lt.refresh_from_db()
         self.assertEqual(self.other_lt.content, 'other content')
+        # the caller's own transcription in the same request is emptied
+        # (bulk_delete clears the content, the row stays)
+        mine.refresh_from_db()
+        self.assertEqual(mine.content, '')
 
     def test_lt_bulk_create_requires_a_line_of_the_part(self):
         resp = self.call('api:linetranscription-bulk-create',
@@ -2409,3 +2418,190 @@ class TrainingPermissionTestCase(CoreFactoryTestCase):
         self.user.user_permissions.add(self.perm)
         self.client.force_login(self.user)
         self.assertIs(self.client.get(uri).json()['can_train'], True)
+
+
+class DownloadViewSetTestCase(CoreFactoryTestCase):
+    """Exports a user can fetch again: only their own, until they expire."""
+
+    def setUp(self):
+        super().setUp()
+        self.user = self.factory.make_user()
+        self.other = self.factory.make_user()
+        self.download = self.make_download(self.user, b'my export')
+        self.foreign = self.make_download(self.other, b'their export')
+        self.client.force_login(self.user)
+
+    def make_download(self, user, content, **kwargs):
+        path = os.path.join(user.get_document_store_path(), 'export_%d.zip' % user.pk)
+        with open(path, 'wb') as fh:
+            fh.write(content)
+        self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
+        return Download.objects.create(user=user, label='export', file_path=path,
+                                       file_size=len(content), mime_type='application/zip',
+                                       **kwargs)
+
+    def uri(self, download, action=None):
+        if action:
+            return reverse('api:download-%s' % action, kwargs={'fingerprint': download.fingerprint})
+        return reverse('api:download-detail', kwargs={'fingerprint': download.fingerprint})
+
+    def test_list_shows_only_mine(self):
+        resp = self.client.get(reverse('api:download-list'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([d['fingerprint'] for d in resp.json()['results']],
+                         [self.download.fingerprint])
+        self.assertNotIn('file_path', resp.json()['results'][0])
+
+    def test_file_is_streamed_and_counted(self):
+        resp = self.client.get(self.uri(self.download, 'file'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(b''.join(resp.streaming_content), b'my export')
+        self.download.refresh_from_db()
+        self.assertEqual(self.download.accessed_count, 1)
+
+    def test_expired_download_is_gone(self):
+        self.download.expires_at = timezone.now() - timedelta(days=1)
+        self.download.save()
+        self.assertEqual(self.client.get(self.uri(self.download, 'file')).status_code, 404)
+
+    def test_someone_elses_download_is_not_found(self):
+        for uri in (self.uri(self.foreign), self.uri(self.foreign, 'file')):
+            with self.subTest(uri=uri):
+                self.assertEqual(self.client.get(uri).status_code, 404)
+        self.assertEqual(self.client.delete(self.uri(self.foreign)).status_code, 404)
+        self.assertTrue(os.path.exists(self.foreign.file_path))
+
+    def test_delete_removes_row_and_file(self):
+        resp = self.client.delete(self.uri(self.download))
+        self.assertEqual(resp.status_code, 204)
+        self.assertFalse(Download.objects.filter(pk=self.download.pk).exists())
+        self.assertFalse(os.path.exists(self.download.file_path))
+
+
+class AnnotationTestCase(CoreFactoryTestCase):
+    """The editor's annotation path: a taxonomy with a component, then image
+    and text annotations made, edited and deleted on a page."""
+
+    def setUp(self):
+        super().setUp()
+        self.part = self.factory.make_part()
+        self.doc = self.part.document
+        self.transcription = self.factory.make_transcription(document=self.doc)
+        self.factory.make_content(self.part, transcription=self.transcription)
+        self.client.force_login(self.doc.owner)
+        self.component = AnnotationComponent.objects.create(
+            document=self.doc, name='certainty', allowed_values=['low', 'high'])
+
+    def uri(self, kind, pk=None):
+        kwargs = {'document_pk': self.doc.pk, 'part_pk': self.part.pk}
+        if pk:
+            kwargs['pk'] = pk
+        return reverse('api:%sannotation-%s' % (kind, 'detail' if pk else 'list'), kwargs=kwargs)
+
+    def make_taxonomy(self, name, marker_type):
+        resp = self.client.post(
+            reverse('api:annotationtaxonomy-list', kwargs={'document_pk': self.doc.pk}),
+            {'name': name, 'marker_type': marker_type, 'typology': {'name': 'note'},
+             'components': [self.component.pk]},
+            content_type='application/json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        return resp.json()['pk']
+
+    def test_taxonomies_listed_by_target(self):
+        self.make_taxonomy('zone', 'Rectangle')
+        self.make_taxonomy('emphasis', 'Background Color')
+        uri = reverse('api:annotationtaxonomy-list', kwargs={'document_pk': self.doc.pk})
+        for target, names in (('image', ['zone']), ('text', ['emphasis'])):
+            with self.subTest(target=target):
+                resp = self.client.get(uri, {'target': target})
+                self.assertEqual([t['name'] for t in resp.json()['results']], names)
+        zone = self.client.get(uri, {'target': 'image'}).json()['results'][0]
+        self.assertEqual(zone['typology']['name'], 'note')
+        self.assertEqual([c['name'] for c in zone['components']], ['certainty'])
+
+    def test_image_annotation_lifecycle(self):
+        taxonomy = self.make_taxonomy('zone', 'Rectangle')
+        resp = self.client.post(self.uri('image'), {
+            'part': self.part.pk, 'taxonomy': taxonomy, 'comments': ['stain'],
+            'coordinates': [[10, 10], [50, 50]],
+            'components': [{'component': self.component.pk, 'value': 'low'}],
+        }, content_type='application/json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        pk = resp.json()['pk']
+        self.assertEqual(resp.json()['components'][0]['value'], 'low')
+
+        resp = self.client.patch(self.uri('image', pk), {
+            'coordinates': [[20, 20], [60, 60]],
+            'components': [{'component': self.component.pk, 'value': 'high'}],
+        }, content_type='application/json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        anno = ImageAnnotation.objects.get(pk=pk)
+        self.assertEqual(anno.coordinates, [[20, 20], [60, 60]])
+        self.assertEqual([c.value for c in anno.components.all()], ['high'])
+
+        listed = self.client.get(self.uri('image')).json()['results']
+        self.assertEqual([a['pk'] for a in listed], [pk])
+        self.assertEqual(self.client.delete(self.uri('image', pk)).status_code, 204)
+        self.assertFalse(ImageAnnotation.objects.filter(pk=pk).exists())
+
+    def test_text_annotation_lifecycle(self):
+        taxonomy = self.make_taxonomy('emphasis', 'Background Color')
+        lines = list(self.part.lines.order_by('order'))
+        resp = self.client.post(self.uri('text'), {
+            'part': self.part.pk, 'taxonomy': taxonomy, 'transcription': self.transcription.pk,
+            'start_line': lines[0].pk, 'start_offset': 1,
+            'end_line': lines[1].pk, 'end_offset': 4,
+            'components': [],
+        }, content_type='application/json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        pk = resp.json()['pk']
+
+        resp = self.client.get(self.uri('text'), {'transcription': self.transcription.pk})
+        self.assertEqual([a['pk'] for a in resp.json()['results']], [pk])
+        resp = self.client.get(self.uri('text'), {'transcription': self.transcription.pk + 1000})
+        self.assertEqual(resp.json()['results'], [])
+
+        self.assertEqual(self.client.delete(self.uri('text', pk)).status_code, 204)
+        self.assertFalse(TextAnnotation.objects.filter(pk=pk).exists())
+
+    def test_annotation_cannot_point_to_another_document(self):
+        """Every related pk in the body must belong to the page and document in the URL."""
+        other = self.factory.make_part()
+        other_transcription = self.factory.make_transcription(document=other.document)
+        self.factory.make_content(other, transcription=other_transcription)
+        their_line = other.lines.first()
+        their_taxonomy = AnnotationTaxonomy.objects.create(
+            document=other.document, name='theirs',
+            marker_type=AnnotationTaxonomy.MARKER_TYPE_RECTANGLE)
+        their_component = AnnotationComponent.objects.create(document=other.document, name='c')
+        same_doc_part = self.factory.make_part(document=self.doc)
+
+        lines = list(self.part.lines.order_by('order'))
+        image = {'part': self.part.pk, 'taxonomy': self.make_taxonomy('zone', 'Rectangle'),
+                 'coordinates': [[10, 10], [50, 50]], 'components': []}
+        text = {'part': self.part.pk, 'taxonomy': self.make_taxonomy('em', 'Background Color'),
+                'transcription': self.transcription.pk,
+                'start_line': lines[0].pk, 'start_offset': 1,
+                'end_line': lines[1].pk, 'end_offset': 4, 'components': []}
+        cases = [
+            ('image', 'part', other.pk),
+            ('image', 'part', same_doc_part.pk),
+            ('image', 'taxonomy', their_taxonomy.pk),
+            ('image', 'components', [{'component': their_component.pk, 'value': 'x'}]),
+            ('text', 'transcription', other_transcription.pk),
+            ('text', 'start_line', their_line.pk),
+            ('text', 'end_line', their_line.pk),
+        ]
+        for kind, field, value in cases:
+            with self.subTest(kind=kind, field=field):
+                data = dict(image if kind == 'image' else text, **{field: value})
+                resp = self.client.post(self.uri(kind), data, content_type='application/json')
+                self.assertEqual(resp.status_code, 400, resp.content)
+                self.assertIn(field, resp.json())
+        self.assertEqual(ImageAnnotation.objects.count(), 0)
+        self.assertEqual(TextAnnotation.objects.count(), 0)
+
+        # the same bodies with this page's own objects are accepted
+        for kind, data in (('image', image), ('text', text)):
+            resp = self.client.post(self.uri(kind), data, content_type='application/json')
+            self.assertEqual(resp.status_code, 201, resp.content)

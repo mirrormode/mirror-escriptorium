@@ -10,3 +10,6 @@ ci/
 .idea
 variables.env
 .python-version
+e2e/
+.cache/
+front/.npm/
