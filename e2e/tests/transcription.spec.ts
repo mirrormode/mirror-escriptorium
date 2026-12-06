@@ -4,29 +4,10 @@
  * upload a recognition model and transcribe a page with it (a real kraken
  * task).
  */
-import { test, expect, api, authFile, fixture, pageWithLines, unique } from "./fixtures";
+import { test, expect, api, authFile, fixture, transcribedPage, TEXTS, unique } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 test.use({ storageState: authFile("owner") });
-
-const TEXTS = ["Incipit liber primus", "de natura rerum", "capitulum primum"];
-
-/** A page of three lines, transcribed in a new layer named `name`. */
-async function transcribedPage(page: Page, name = "Reading") {
-    const { documentId, partId } = await pageWithLines(page);
-    const layer = await api(page).post(`/api/documents/${documentId}/transcriptions/`, { name });
-    const lines = (await api(page).all(`/api/documents/${documentId}/parts/${partId}/lines/`)).sort(
-        (a: { order: number }, b: { order: number }) => a.order - b.order,
-    );
-    for (const [index, line] of lines.entries()) {
-        await api(page).post(`/api/documents/${documentId}/parts/${partId}/transcriptions/`, {
-            line: line.pk,
-            transcription: layer.pk,
-            content: TEXTS[index],
-        });
-    }
-    return { documentId, partId, layer: layer.pk as number, lines: lines.map((l: { pk: number }) => l.pk) };
-}
 
 /** What the layer says on each line, in line order. */
 async function contents(page: Page, documentId: number, partId: number, layer: number, lines: number[]) {

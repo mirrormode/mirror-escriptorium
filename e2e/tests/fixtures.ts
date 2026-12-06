@@ -240,3 +240,23 @@ export async function pageWithLines(page: Page, ys = [180, 300, 420]) {
     }
     return { documentId, partId: part.pk };
 }
+
+/** The text of the fixture page folio1.png, line by line. */
+export const TEXTS = ["Incipit liber primus", "de natura rerum", "capitulum primum"];
+
+/** A page of three lines, transcribed in a new layer named `name`. */
+export async function transcribedPage(page: Page, name = "Reading") {
+    const { documentId, partId } = await pageWithLines(page);
+    const layer = await api(page).post(`/api/documents/${documentId}/transcriptions/`, { name });
+    const lines = (await api(page).all(`/api/documents/${documentId}/parts/${partId}/lines/`)).sort(
+        (a: { order: number }, b: { order: number }) => a.order - b.order,
+    );
+    for (const [index, line] of lines.entries()) {
+        await api(page).post(`/api/documents/${documentId}/parts/${partId}/transcriptions/`, {
+            line: line.pk,
+            transcription: layer.pk,
+            content: TEXTS[index],
+        });
+    }
+    return { documentId, partId, layer: layer.pk as number, lines: lines.map((l: { pk: number }) => l.pk) };
+}
