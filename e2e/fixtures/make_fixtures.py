@@ -1,6 +1,6 @@
 """Write the small files the import and export tests upload.
 
-    python e2e/fixtures/make_fixtures.py   # needs Pillow (the app's image)
+    python e2e/fixtures/make_fixtures.py   # in the app's image: Pillow, kraken
 
 The output is committed; run this again only to change it. Two pages of
 three lines of text each, as the seeded document's (see e2e_seed), and:
@@ -11,6 +11,8 @@ three lines of text each, as the seeded document's (see e2e_seed), and:
   in ALTO 4 and PAGE 2013, with their schema location (the upload refuses
   a file without one)
 - book.zip: a METS file, both images and an ALTO file per page
+- tiny.mlmodel: a recognition model kraken loads and runs, untrained (its
+  output is noise): enough to test the upload and the transcription task
 """
 import io
 import os
@@ -115,6 +117,16 @@ METS = '''<?xml version="1.0" encoding="UTF-8"?>
 '''
 
 
+def tiny_model(path):
+    import torch
+    from kraken.lib import vgsl
+    torch.manual_seed(0)
+    model = vgsl.TorchVGSLModel(vgsl='[1,48,0,1 Cr3,3,8 Mp2,2 S1(1x0)1,3 Lbx16 O1c28]',
+                                codec=list(' abcdefghijklmnopqrstuvwxyz'),
+                                model_type=['recognition'], one_channel_mode='L')
+    model.save_model(path)
+
+
 def main():
     pages = {name: page(name) for name in TEXTS}
 
@@ -141,6 +153,8 @@ def main():
             zf.writestr(f'images/{name}.png', png(image))
             zf.writestr(f'alto/{name}.xml', alto(name))
     write('book.zip', book.getvalue())
+
+    tiny_model(os.path.join(HERE, 'tiny.mlmodel'))
 
 
 if __name__ == '__main__':
