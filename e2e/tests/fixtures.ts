@@ -225,3 +225,18 @@ export async function addPage(page: Page, documentId: number, file: string, name
         image: { name, mimeType: "image/png", buffer: readFileSync(fixture(file)) },
     });
 }
+
+/** A page with the fixture's three lines, created through the API in the
+ * order of `ys` (their baselines' height). */
+export async function pageWithLines(page: Page, ys = [180, 300, 420]) {
+    const documentId = await newDocument(page);
+    const part = await addPage(page, documentId, "folio1.png");
+    for (const y of ys) {
+        await api(page).post(`/api/documents/${documentId}/parts/${part.pk}/lines/`, {
+            document_part: part.pk,
+            baseline: [[100, y], [600, y]],
+            mask: [[100, y - 45], [600, y - 45], [600, y + 5], [100, y + 5]],
+        });
+    }
+    return { documentId, partId: part.pk };
+}
