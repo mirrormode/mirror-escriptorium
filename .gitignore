@@ -30,3 +30,7 @@ venv/
 schema.yaml
 .vscode
 *.mo
+.cache/
+front/.npm/
+app/e2e_media/
+app/e2e_mail/
