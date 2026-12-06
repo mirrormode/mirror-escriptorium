@@ -1,9 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const CI = !!process.env.CI;
+// the nightly job's tests (tests/nightly/): real trainings, Elasticsearch
+const NIGHTLY = !!process.env.E2E_NIGHTLY;
 
 export default defineConfig({
     testDir: "./tests",
+    // the nightly job runs only its own tests, every other job all but them
+    testIgnore: NIGHTLY ? /tests\/(?!nightly\/).*\.spec\.ts$/ : /tests\/nightly\//,
     outputDir: "./results/artifacts",
     // the tests share one app and one database: each spec creates what it changes
     fullyParallel: false,

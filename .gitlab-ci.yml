@@ -176,6 +176,34 @@ e2e:
     reports:
       junit: e2e/results/junit.xml
 
+# The end-to-end tests too slow for every pipeline: real trainings run to
+# the end, the search with Elasticsearch (e2e/tests/nightly/). Runs in
+# scheduled pipelines, and in a pipeline run with the variable NIGHTLY=1.
+e2e-nightly:
+  extends: e2e
+
+  rules:
+    - if: '($CI_PIPELINE_SOURCE == "schedule" || $NIGHTLY == "1") && $LANDING == null'
+      when: on_success
+    - when: never
+  services:
+    - postgres:15
+    - redis:alpine
+    - name: elasticsearch:7.17.28
+      alias: elasticsearch
+      command: ["bin/elasticsearch", "-Ediscovery.type=single-node", "-Expack.security.enabled=false"]
+      variables:
+        ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+
+  variables:
+    # the nightly tests only (see e2e/playwright.config.ts)
+    E2E_NIGHTLY: "1"
+    DISABLE_ELASTICSEARCH: "False"
+    ELASTICSEARCH_URL: http://elasticsearch:9200
+    # a few seconds to a minute a training on the CPU, instead of kraken's
+    # early stopping
+    KRAKEN_TRAINING_EPOCHS: "2"
+
 .docker-build:
   stage: build
   # nothing to wait for: the image doesn't use the other jobs' output

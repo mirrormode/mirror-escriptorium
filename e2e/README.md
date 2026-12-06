@@ -33,6 +33,18 @@ worker, daphne for HTTP and websockets.
   | `tasks` | task monitoring, canceling, report pages |
   | `staff` | instance status, quotas leaderboard |
 
+`tests/nightly/` holds the tests too slow for every pipeline, which run only
+with `E2E_NIGHTLY` set (and then alone):
+
+  | Spec | What it does |
+  |---|---|
+  | `nightly/training` | a recognition and a segmentation training run to the end, then the new models used |
+  | `nightly/search` | a document indexed in Elasticsearch (`manage.py index`), then searched |
+
+They need `KRAKEN_TRAINING_EPOCHS=2` (two epochs a training: kraken's early
+stopping would take minutes to hours on a CPU), `DISABLE_ELASTICSEARCH=False`
+and `ELASTICSEARCH_URL` pointing at an Elasticsearch 7.17.
+
 `fixtures/` holds the files the tests upload, made by `make_fixtures.py`:
 small page images with real text (the segmentation finds their lines),
 their ALTO, PAGE, PDF and METS versions, and an untrained recognition
@@ -57,6 +69,10 @@ job, whose `front/dist` it uses. Its report, traces and videos of failed
 tests, and the server logs are in the job's artifacts:
 `npx playwright show-report e2e/report` after downloading them.
 
+The `e2e-nightly` job runs the nightly tests, with an Elasticsearch service,
+in scheduled pipelines (CI/CD > Pipeline schedules) and in a pipeline run
+with the variable `NIGHTLY=1`.
+
 Locally, the same script runs in a container of the base image, from the
 root of the repository, once the front is built (`npm run production` in
 `front/`), on an empty database:
@@ -69,6 +85,17 @@ docker run --rm --network e2e -v "$PWD":/src -w /src \
   -e SQL_HOST=e2e-db -e REDIS_HOST=e2e-redis -e POSTGRES_DB=e2e -e POSTGRES_PASSWORD=postgres \
   registry.gitlab.com/scripta/escriptorium/base:kraken72-dfine044-r2 \
   sh -c "pip install -r app/requirements.txt && e2e/run.sh"
+```
+
+For the nightly tests, add an Elasticsearch on the same network and the
+variables above:
+
+```sh
+docker run -d --name e2e-es --network e2e -e discovery.type=single-node \
+  -e xpack.security.enabled=false -e ES_JAVA_OPTS="-Xms512m -Xmx512m" elasticsearch:7.17.28
+# then, in the docker run above:
+#   -e E2E_NIGHTLY=1 -e KRAKEN_TRAINING_EPOCHS=2 -e DISABLE_ELASTICSEARCH=False \
+#   -e ELASTICSEARCH_URL=http://e2e-es:9200
 ```
 
 Arguments of `e2e/run.sh` go to `playwright test`, e.g.
