@@ -261,3 +261,19 @@ export async function transcribedPage(page: Page, name = "Reading") {
     }
     return { documentId, partId, layer: layer.pk as number, lines: lines.map((l: { pk: number }) => l.pk) };
 }
+
+/** A page of `count` transcribed lines in a "Reading" layer: the training
+ * keeps a tenth of the lines to evaluate the model, so it needs ten. */
+export async function pageToTrainOn(page: Page, count = 12) {
+    const ys = Array.from({ length: count }, (_, i) => 60 + i * 45);
+    const { documentId, partId } = await pageWithLines(page, ys);
+    const layer = await api(page).post(`/api/documents/${documentId}/transcriptions/`, { name: "Reading" });
+    for (const [index, line] of (await api(page).all(`/api/documents/${documentId}/parts/${partId}/lines/`)).entries()) {
+        await api(page).post(`/api/documents/${documentId}/parts/${partId}/transcriptions/`, {
+            line: line.pk,
+            transcription: layer.pk,
+            content: `linea ${index + 1} de natura rerum`,
+        });
+    }
+    return { documentId, partId, layer: layer.pk as number };
+}

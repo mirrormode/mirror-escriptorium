@@ -3,32 +3,15 @@
  * start a training and cancel it (a real training belongs in a nightly
  * job); the training quota shows.
  */
-import { test, expect, api, authFile, fixture, pageWithLines, seed, unique } from "./fixtures";
-import type { Page } from "@playwright/test";
+import { test, expect, api, authFile, fixture, pageToTrainOn, seed, unique } from "./fixtures";
 
 test.use({ storageState: authFile("owner") });
 
 type Model = { pk: number; name: string; training: boolean; file: string | null };
 
-/** A page of `count` transcribed lines in a "Reading" layer: the training
- * keeps a tenth of the lines to evaluate the model, so it needs ten. */
-async function pageToTrainOn(page: Page, count = 12) {
-    const ys = Array.from({ length: count }, (_, i) => 60 + i * 45);
-    const { documentId, partId } = await pageWithLines(page, ys);
-    const layer = await api(page).post(`/api/documents/${documentId}/transcriptions/`, { name: "Reading" });
-    for (const [index, line] of (await api(page).all(`/api/documents/${documentId}/parts/${partId}/lines/`)).entries()) {
-        await api(page).post(`/api/documents/${documentId}/parts/${partId}/transcriptions/`, {
-            line: line.pk,
-            transcription: layer.pk,
-            content: `linea ${index + 1} de natura rerum`,
-        });
-    }
-    return documentId;
-}
-
 test("start a training from the training page and cancel it", async ({ page }) => {
     test.setTimeout(3 * 60_000);
-    const documentId = await pageToTrainOn(page);
+    const { documentId } = await pageToTrainOn(page);
     const { name } = await api(page).get(`/api/documents/${documentId}/`);
     const modelName = `trained-${name}`;
 
