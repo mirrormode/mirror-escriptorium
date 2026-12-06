@@ -105,6 +105,26 @@ class XmlImportTestCase(CoreFactoryTestCase):
         self.assertEqual(self.part2.blocks.count(), 0)
         self.assertEqual(self.part2.lines.count(), 0)
 
+    def test_alto_without_schema_location(self):
+        # the parser imports such a file with a warning: the upload must not refuse it
+        uri = reverse('api:document-imports', kwargs={'pk': self.document.pk})
+        filename = 'test_single.alto'
+        mock_path = os.path.join(os.path.dirname(__file__), 'mocks', filename)
+        with open(mock_path, 'rb') as fh:
+            content = fh.read().replace(
+                b'xsi:schemaLocation="http://www.loc.gov/standards/alto/ns-v4# '
+                b'http://www.loc.gov/standards/alto/v4/alto-4-0.xsd"', b'')
+        self.assertNotIn(b'schemaLocation', content)
+        response = self.client.post(uri, {
+            'upload_file': SimpleUploadedFile(filename, content)
+        })
+        self.assertEqual(response.status_code, 200, response.content)
+
+        imp = DocumentImport.objects.get()
+        self.assertEqual(imp.workflow_state, DocumentImport.WORKFLOW_STATE_DONE)
+        self.assertIn('Cannot Find Schema location', imp.report.messages)
+        self.assertEqual(self.part1.lines.count(), 3)
+
     def test_alto_single_baseline(self):
         uri = reverse('api:document-imports', kwargs={'pk': self.document.pk})
         filename = 'test_single_baselines.alto'
