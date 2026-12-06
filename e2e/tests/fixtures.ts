@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
 
 /** What `manage.py e2e_seed` created (written by start-app.sh). */
 export interface Seed {
@@ -25,9 +25,28 @@ export interface PageProblems {
     errors: string[];
 }
 
-/** Collect JS errors, console errors and server errors of a page. */
-export function watchPage(page: Page): PageProblems {
-    const problems: PageProblems = { errors: [] };
+/** Other hosts the app's pages load from, not reported. */
+const EXTERNAL_HOSTS_ALLOWED = [
+    // the homepage, credits and contributors pages use Google Fonts
+    "fonts.googleapis.com",
+    "fonts.gstatic.com",
+];
+
+/**
+ * Collect JS errors, console errors and server errors of a page, and
+ * requests to other hosts than the app: the tests must not need the
+ * internet. (They are reported, not blocked: with any page.route() in
+ * place, the credits page never goes idle.)
+ */
+export function watchPage(page: Page, problems: PageProblems = { errors: [] }): PageProblems {
+    page.on("request", (request) => {
+        const host = new URL(request.url()).hostname;
+        // data: and blob: URLs have no host
+        const local = ["", "localhost", "127.0.0.1"].includes(host);
+        if (!local && !EXTERNAL_HOSTS_ALLOWED.includes(host)) {
+            problems.errors.push(`request to another host: ${request.url()}`);
+        }
+    });
     page.on("pageerror", (error) => {
         // the first frames say which script failed
         const where = (error.stack ?? "").split("\n").slice(1, 3).map((l) => l.trim()).join(" ");
@@ -35,7 +54,8 @@ export function watchPage(page: Page): PageProblems {
     });
     page.on("console", (message) => {
         // failed requests are reported through their response, below
-        if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) {
+        const failedRequest = message.text().startsWith("Failed to load resource");
+        if (message.type() === "error" && !failedRequest) {
             problems.errors.push(`console error: ${message.text()}`);
         }
     });
@@ -50,10 +70,16 @@ export function watchPage(page: Page): PageProblems {
 }
 
 /**
- * Every test fails if its page showed a JS error, a console error or a
- * server error, even when its own assertions passed.
+ * Every test fails if one of its pages showed a JS error, a console error
+ * or a server error, even when its own assertions passed.
+ *
+ * `pageAs(role)` opens another page, logged in as a seeded user (or
+ * anonymous), for tests where several people act; it is watched the same way.
  */
-export const test = base.extend<{ pageProblems: PageProblems }>({
+export const test = base.extend<{
+    pageProblems: PageProblems;
+    pageAs: (role?: Role) => Promise<Page>;
+}>({
     pageProblems: [
         async ({ page }, use) => {
             const problems = watchPage(page);
@@ -62,6 +88,69 @@ export const test = base.extend<{ pageProblems: PageProblems }>({
         },
         { auto: true },
     ],
+    pageAs: async ({ browser, baseURL, pageProblems }, use) => {
+        const contexts: BrowserContext[] = [];
+        await use(async (role?: Role) => {
+            const context = await browser.newContext({
+                baseURL,
+                storageState: role ? authFile(role) : undefined,
+            });
+            contexts.push(context);
+            const page = await context.newPage();
+            watchPage(page, pageProblems);
+            return page;
+        });
+        for (const context of contexts) await context.close();
+    },
 });
 
 export { expect };
+
+/** Where e2e_settings writes the mails (EMAIL_FILE_PATH). */
+const mailDir = process.env.E2E_MAIL_DIR ?? path.join(__dirname, "..", "..", "app", "e2e_mail");
+
+/** The mails sent to `to` so far, newest first, quoted-printable decoded. */
+function mailsTo(to: string): string[] {
+    let files: string[];
+    try {
+        files = readdirSync(mailDir).map((name) => path.join(mailDir, name));
+    } catch {
+        return [];
+    }
+    return files
+        .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)
+        // one file holds every mail of a connection, separated by a line of dashes
+        .flatMap((file) => readFileSync(file, "utf-8").split(/^-{79}$/m))
+        .filter((mail) => new RegExp(`^To: .*${to.replace(/[.+]/g, "\\$&")}`, "m").test(mail))
+        .map((mail) => mail.replace(/=\r?\n/g, "").replace(/=3D/g, "="));
+}
+
+/**
+ * Wait for a mail to `to` with a link matching `link`, and return its path
+ * and query: the host in a mail can be another one (the password reset uses
+ * the Sites framework's domain, example.com in a new database).
+ * Mails are sent by the Celery worker, so they can take a moment.
+ */
+export async function linkInMail(to: string, link: RegExp): Promise<string> {
+    let found = "";
+    await expect
+        .poll(
+            () => {
+                for (const mail of mailsTo(to)) {
+                    const match = mail.match(link);
+                    if (match) {
+                        found = match[0];
+                        return true;
+                    }
+                }
+                return false;
+            },
+            { message: `a mail to ${to} with a link matching ${link}`, timeout: 30_000 },
+        )
+        .toBe(true);
+    const url = new URL(found);
+    return url.pathname + url.search;
+}
+
+/** A name nobody used yet, for what a test creates. */
+export const unique = (prefix: string) => `${prefix}-${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
