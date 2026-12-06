@@ -38,6 +38,8 @@ async function uploadImages(page: Page, documentId: number, files: string[]) {
 test("images, from the dropzone", async ({ page }) => {
     const documentId = await newDocument(page);
     await uploadImages(page, documentId, ["folio1.png", "folio2.png"]);
+    // the counter follows the new pages
+    await expect(page.locator(".escr-parts-count")).toHaveText("2 images");
     const parts = await api(page).all(`/api/documents/${documentId}/parts/`);
     expect(parts.map((part: { filename: string }) => part.filename).sort()).toEqual(["folio1.png", "folio2.png"]);
 });

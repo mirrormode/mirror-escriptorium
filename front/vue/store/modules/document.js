@@ -566,6 +566,10 @@ const actions = {
                     href: `/document/${state.id}/part/${part.pk}/edit/`,
                 })),
             );
+            // the images page's counter: parts may have been added or removed
+            if (typeof data.count === "number") {
+                commit("setPartsCount", data.count);
+            }
         } else {
             throw new Error("Unable to retrieve document images");
         }
