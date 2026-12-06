@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
 
 test.use({ storageState: authFile("owner") });
 
-type Model = { pk: number; name: string; training: boolean };
+type Model = { pk: number; name: string; training: boolean; file: string | null };
 
 /** A page of `count` transcribed lines in a "Reading" layer: the training
  * keeps a tenth of the lines to evaluate the model, so it needs ten. */
@@ -49,7 +49,14 @@ test("start a training from the training page and cancel it", async ({ page }) =
     await expect(page.getByText("Training job successfully queued!")).toBeVisible();
     const model = async (): Promise<Model | undefined> =>
         (await api(page).all("/api/models/")).find((m: Model) => m.name === modelName);
-    await expect.poll(async () => (await model())?.training, { timeout: 30_000 }).toBe(true);
+    // the models page lists a model once it has a file, which a training
+    // writes at the end of its first epoch
+    await expect
+        .poll(async () => {
+            const m = await model();
+            return Boolean(m?.training && m.file);
+        }, { timeout: 90_000, intervals: [1000] })
+        .toBe(true);
 
     try {
         // cancel it from the models page
