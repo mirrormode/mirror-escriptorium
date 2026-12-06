@@ -25,8 +25,18 @@ const actions = {
     async addError({ commit }, error) {
         const { response, message } = error;
         const url = response?.config?.baseURL + response?.config?.url;
-        if (response?.status === 400 && response.data?.error) {
-            let err = response.data.error;
+        // eScriptorium's own errors are in `error`; DRF's validation errors
+        // are the body itself, by field ({upload_file: ["..."]})
+        const data = response?.data;
+        const fieldErrors = () => {
+            // eslint-disable-next-line no-unused-vars
+            const { status, ...fields } = data;
+            return Object.keys(fields).length ? fields : null;
+        };
+        const err = response?.status === 400 && data && typeof data === "object"
+            ? (data.error || fieldErrors())
+            : null;
+        if (err) {
             if (typeof err === "string" || err instanceof String) {
                 commit("addAlert", {
                     color: "alert",
@@ -35,7 +45,7 @@ const actions = {
             } else {
                 Object.entries(err || {}).forEach(
                     ([key, value]) => {
-                        if (key === "non_field_errors") {
+                        if (key === "non_field_errors" || key === "detail") {
                             commit("addAlert", {
                                 color: "alert",
                                 message: `Error: ${value}`,

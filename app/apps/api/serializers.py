@@ -1204,7 +1204,7 @@ class ImportSerializer(ProcessSerializerMixin, serializers.Serializer):
             self.file = ContentFile(content, name='iiif_manifest.json')
             self.total = total
         except FileImportError as e:
-            raise serializers.ValidationError(repr(e))
+            raise serializers.ValidationError(str(e))
 
     def validate_mets_uri(self, uri):
         try:
@@ -1214,7 +1214,7 @@ class ImportSerializer(ProcessSerializerMixin, serializers.Serializer):
             self.file = ContentFile(content, name='mets.xml')
             self.total = total
         except FileImportError as e:
-            raise serializers.ValidationError(repr(e))
+            raise serializers.ValidationError(str(e))
 
     def validate_upload_file(self, upload_file):
         try:
@@ -1222,7 +1222,7 @@ class ImportSerializer(ProcessSerializerMixin, serializers.Serializer):
             self.file = parser.file
             self.total = parser.total
         except FileImportError as e:
-            raise serializers.ValidationError(repr(e))
+            raise serializers.ValidationError(str(e))
 
     def validate(self, data):
         data = super().validate(data)
