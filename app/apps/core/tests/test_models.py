@@ -705,11 +705,16 @@ class CompressTestCase(CoreFactoryTestCase):
         part = self.factory.make_part()
         path = part.image.path
         before = self.pixels(path)
+        inode = os.stat(path).st_ino
 
-        with patch('core.models.subprocess.check_call', wraps=subprocess.check_call) as check_call:
+        # compress() logs a pngcrush failure and goes on: no error logged means it ran
+        with patch('core.models.subprocess.check_call', wraps=subprocess.check_call) as check_call, \
+                self.assertNoLogs('core.models', level='ERROR'):
             part.compress()
 
         self.assertEqual(check_call.call_args[0][0][0], 'pngcrush')
+        # the image was replaced by pngcrush's output, not left as it was
+        self.assertNotEqual(os.stat(path).st_ino, inode)
         part.refresh_from_db()
         self.assertEqual(self.pixels(path), before)
         self.assertEqual(part.image_file_size, os.path.getsize(path))
