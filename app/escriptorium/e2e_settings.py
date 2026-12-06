@@ -27,3 +27,7 @@ CAPTCHA_TEST_MODE = True
 E2E_FIXTURES_DIR = os.path.join(BASE_DIR, '..', 'e2e', 'fixtures')
 # that manifest is served by the app itself, on localhost
 IMPORT_ALLOW_PRIVATE_ADDRESSES = True
+
+# the exports that are off by default, so that their tests run
+EXPORT_OPENITI_MARKDOWN_ENABLED = True
+EXPORT_TEI_XML_ENABLED = True
