@@ -11,7 +11,7 @@ from django.contrib.auth.models import Permission
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from core.models import (
     Block,
@@ -44,23 +44,19 @@ PAGES = [
     ['Hoc erat in principio', 'apud Deum omnia per ipsum', 'facta sunt et sine ipso'],
 ]
 
-# page geometry: three lines of "ink" on a light background, small enough
-# for the segmentation to run on a CPU in a few seconds
+# page geometry: three lines of text, small enough for the segmentation
+# to run on a CPU in a few seconds
 WIDTH, HEIGHT = 1000, 600
 LINE_X = (100, 900)
 LINE_Y = (180, 300, 420)
 
 
-def page_image(index):
+def page_image(texts):
     image = Image.new('L', (WIDTH, HEIGHT), 235)
     draw = ImageDraw.Draw(image)
-    for y in LINE_Y:
-        # one dark bar per word, sitting on the baseline
-        x = LINE_X[0]
-        while x < LINE_X[1] - 60:
-            width = 40 + (x * 7 + index * 13) % 80
-            draw.rectangle([x, y - 40, min(x + width, LINE_X[1]), y], fill=30)
-            x += width + 25
+    font = ImageFont.load_default(size=48)
+    for y, text in zip(LINE_Y, texts):
+        draw.text((LINE_X[0], y), text, font=font, fill=20, anchor='ls')
     buffer = BytesIO()
     image.save(buffer, 'png')
     return buffer.getvalue()
@@ -119,7 +115,7 @@ class Command(BaseCommand):
     def add_pages(self, document):
         transcription = Transcription.objects.create(document=document, name='E2E transcription')
         for index, texts in enumerate(PAGES):
-            content = page_image(index)
+            content = page_image(texts)
             part = DocumentPart(document=document, name='Page %d' % (index + 1),
                                 original_filename='page%d.png' % (index + 1))
             part.image.save('page%d.png' % (index + 1), ContentFile(content), save=False)
