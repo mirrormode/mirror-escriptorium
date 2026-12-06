@@ -55,10 +55,21 @@ class AuthTestCase(TestCase):
     def test_logout(self):
         self.client.login(username="test", password="test")
         with self.assertNumQueries(4):
-            response = self.client.get(reverse('logout'))
+            response = self.client.post(reverse('logout'))
         self.assertEqual(response.status_code, 302)
         user = get_user(self.client)
         self.assertFalse(user.is_authenticated)
+
+    def test_navigation_logs_out_with_a_post(self):
+        # Django 5 only accepts a POST on the logout view
+        logout = 'action="%s"' % reverse('logout')
+        self.client.login(username="test", password="test")
+        for legacy_mode in (True, False):
+            User.objects.filter(username="test").update(legacy_mode=legacy_mode)
+            response = self.client.get(reverse('projects-list'))
+            self.assertNotContains(response, 'href="%s"' % reverse('logout'))
+            self.assertContains(response, logout)
+            self.assertContains(response, 'csrfmiddlewaretoken')
 
 
 class InvitationTestCase(TestCase):

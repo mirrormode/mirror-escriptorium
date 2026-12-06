@@ -140,7 +140,10 @@
 
               <div class="dropdown-divider"></div>
               {% if perms.users.can_invite %}<a class="dropdown-item" href="{% url 'send-invitation' %}">{% trans 'Invite' %}</a>{% endif %}
-              <a class="dropdown-item" href="{% url 'logout' %}">{% trans 'Logout' %}</a>
+              <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="dropdown-item">{% trans 'Logout' %}</button>
+              </form>
               </div>
           </li>
           {% else %}
@@ -177,6 +180,7 @@
       <global-navigation
         :is-authenticated="{% if user.is_authenticated %}true{% else %}false{% endif %}"
         :search-disabled="{% if DISABLE_ELASTICSEARCH %}true{% else %}false{% endif %}"
+        csrf-token="{{ csrf_token }}"
       ></global-navigation>
     </div>
     {% endif %}

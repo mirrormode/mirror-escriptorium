@@ -14,7 +14,10 @@ async function logIn(page: Page, username: string, password: string) {
 
 async function logOut(page: Page) {
     await page.getByRole("button", { name: "expand user profile menu" }).click();
-    await page.getByRole("link", { name: /log ?out/i }).click();
+    // a POST: Django 5 refuses a GET on the logout view
+    const logout = page.waitForRequest((request) => new URL(request.url()).pathname === "/logout/");
+    await page.getByRole("button", { name: /log ?out/i }).click();
+    expect((await logout).method()).toBe("POST");
 }
 
 test("log in, then out", async ({ page }) => {
