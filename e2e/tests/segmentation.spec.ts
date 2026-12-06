@@ -3,7 +3,7 @@
  * on the CPU), then edit the result in the page editor and undo, redo and
  * reload. The editor's canvas is driven with its keyboard shortcuts.
  */
-import { test, expect, addPage, api, authFile, newDocument } from "./fixtures";
+import { test, expect, addPage, api, authFile, newDocument, pageWithLines } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 test.use({ storageState: authFile("owner") });
@@ -30,21 +30,6 @@ test("segment a page with the default model", async ({ page }) => {
         .poll(() => linesOf(page, documentId, part.pk), { timeout: 3 * 60_000, intervals: [2000] })
         .toBeGreaterThanOrEqual(3);
 });
-
-/** A page with the fixture's three lines, created through the API in the
- * order of `ys` (their baselines' height). */
-async function pageWithLines(page: Page, ys = [180, 300, 420]) {
-    const documentId = await newDocument(page);
-    const part = await addPage(page, documentId, "folio1.png");
-    for (const y of ys) {
-        await api(page).post(`/api/documents/${documentId}/parts/${part.pk}/lines/`, {
-            document_part: part.pk,
-            baseline: [[100, y], [600, y]],
-            mask: [[100, y - 45], [600, y - 45], [600, y + 5], [100, y + 5]],
-        });
-    }
-    return { documentId, partId: part.pk };
-}
 
 /** Where a point of the page image (in its pixels) is on the screen. */
 async function onScreen(page: Page, x: number, y: number) {
@@ -132,4 +117,3 @@ test("set a line's type and move a baseline point", async ({ page }) => {
     await page.mouse.up();
     await expect.poll(async () => (await lineAt(180)).baseline.at(-1)![0]).toBeGreaterThan(750);
 });
-
