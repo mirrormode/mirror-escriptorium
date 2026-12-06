@@ -32,13 +32,10 @@ test("start a training from the training page and cancel it", async ({ page }) =
     await expect(page.getByText("Training job successfully queued!")).toBeVisible();
     const model = async (): Promise<Model | undefined> =>
         (await api(page).all("/api/models/")).find((m: Model) => m.name === modelName);
-    // the models page lists a model once it has a file, which a training
-    // writes at the end of its first epoch
+    // the models page lists the training from its start, before its first
+    // epoch writes the model's file
     await expect
-        .poll(async () => {
-            const m = await model();
-            return Boolean(m?.training && m.file);
-        }, { timeout: 90_000, intervals: [1000] })
+        .poll(async () => (await model())?.training ?? false, { timeout: 90_000, intervals: [1000] })
         .toBe(true);
 
     try {

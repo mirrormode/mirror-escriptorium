@@ -910,7 +910,9 @@ class UserModels(LoginRequiredMixin, PerPageMixin, ListView):
 
     def get_queryset(self):
         user = self.request.user
-        models = OcrModel.objects.exclude(file="").for_user_read(user)
+        # a model without a file is left out, unless it is being trained:
+        # a training writes the file at the end of its first epoch
+        models = OcrModel.objects.filter(~Q(file="") | Q(training=True)).for_user_read(user)
 
         script_filter = self.request.GET.get('script_filter', '')
         if script_filter:
