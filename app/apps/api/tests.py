@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from core.models import (
     AnnotationComponent,
+    AnnotationTaxonomy,
     Block,
     BlockType,
     Document,
@@ -2562,3 +2563,45 @@ class AnnotationTestCase(CoreFactoryTestCase):
 
         self.assertEqual(self.client.delete(self.uri('text', pk)).status_code, 204)
         self.assertFalse(TextAnnotation.objects.filter(pk=pk).exists())
+
+    def test_annotation_cannot_point_to_another_document(self):
+        """Every related pk in the body must belong to the page and document in the URL."""
+        other = self.factory.make_part()
+        other_transcription = self.factory.make_transcription(document=other.document)
+        self.factory.make_content(other, transcription=other_transcription)
+        their_line = other.lines.first()
+        their_taxonomy = AnnotationTaxonomy.objects.create(
+            document=other.document, name='theirs',
+            marker_type=AnnotationTaxonomy.MARKER_TYPE_RECTANGLE)
+        their_component = AnnotationComponent.objects.create(document=other.document, name='c')
+        same_doc_part = self.factory.make_part(document=self.doc)
+
+        lines = list(self.part.lines.order_by('order'))
+        image = {'part': self.part.pk, 'taxonomy': self.make_taxonomy('zone', 'Rectangle'),
+                 'coordinates': [[10, 10], [50, 50]], 'components': []}
+        text = {'part': self.part.pk, 'taxonomy': self.make_taxonomy('em', 'Background Color'),
+                'transcription': self.transcription.pk,
+                'start_line': lines[0].pk, 'start_offset': 1,
+                'end_line': lines[1].pk, 'end_offset': 4, 'components': []}
+        cases = [
+            ('image', 'part', other.pk),
+            ('image', 'part', same_doc_part.pk),
+            ('image', 'taxonomy', their_taxonomy.pk),
+            ('image', 'components', [{'component': their_component.pk, 'value': 'x'}]),
+            ('text', 'transcription', other_transcription.pk),
+            ('text', 'start_line', their_line.pk),
+            ('text', 'end_line', their_line.pk),
+        ]
+        for kind, field, value in cases:
+            with self.subTest(kind=kind, field=field):
+                data = dict(image if kind == 'image' else text, **{field: value})
+                resp = self.client.post(self.uri(kind), data, content_type='application/json')
+                self.assertEqual(resp.status_code, 400, resp.content)
+                self.assertIn(field, resp.json())
+        self.assertEqual(ImageAnnotation.objects.count(), 0)
+        self.assertEqual(TextAnnotation.objects.count(), 0)
+
+        # the same bodies with this page's own objects are accepted
+        for kind, data in (('image', image), ('text', text)):
+            resp = self.client.post(self.uri(kind), data, content_type='application/json')
+            self.assertEqual(resp.status_code, 201, resp.content)
