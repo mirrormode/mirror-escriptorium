@@ -126,17 +126,18 @@ function mailsTo(to: string): string[] {
 }
 
 /**
- * Wait for a mail to `to` with a link matching `link`, and return its path
+ * Wait for a mail to `to` with a link matching `link` (and the text
+ * `containing`, to tell it from earlier mails), and return its path
  * and query: the host in a mail can be another one (the password reset uses
  * the Sites framework's domain, example.com in a new database).
  * Mails are sent by the Celery worker, so they can take a moment.
  */
-export async function linkInMail(to: string, link: RegExp): Promise<string> {
+export async function linkInMail(to: string, link: RegExp, containing = ""): Promise<string> {
     let found = "";
     await expect
         .poll(
             () => {
-                for (const mail of mailsTo(to)) {
+                for (const mail of mailsTo(to).filter((m) => m.includes(containing))) {
                     const match = mail.match(link);
                     if (match) {
                         found = match[0];
