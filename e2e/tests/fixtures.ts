@@ -58,6 +58,10 @@ export function watchPage(page: Page, problems: PageProblems = { errors: [] }): 
         if (message.type() === "error" && !failedRequest) {
             problems.errors.push(`console error: ${message.text()}`);
         }
+        // the front is built for production (npm run production)
+        if (message.text().includes("running Vue in development mode")) {
+            problems.errors.push(`Vue in development mode: ${message.text()}`);
+        }
     });
     page.on("response", (response) => {
         const url = new URL(response.url());
