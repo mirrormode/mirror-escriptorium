@@ -1,4 +1,5 @@
-window.Vue = require("vue/dist/vue");
+// the same Vue as the rest of the bundle (webpack alias `vue$`)
+window.Vue = require("vue");
 
 export var BasePanel = {
     // Base class for all editor panels.
