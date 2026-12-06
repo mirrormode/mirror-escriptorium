@@ -41,7 +41,8 @@ test("type a line with the virtual keyboard", async ({ page }) => {
     await page.getByText(TEXTS[0]).click();
     const input = page.locator("#trans-modal #trans-input");
     await expect(input).toHaveValue(TEXTS[0]);
-    await page.locator("#trans-modal").getByTitle("Toggle Virtual Keyboard for this document.").click();
+    // (force: the checkbox is visually hidden under its icon)
+    await page.locator("#trans-modal").getByRole("checkbox", { name: "Virtual keyboard" }).check({ force: true });
     const keyboard = page.locator("#teklia-virtual-keyboard");
     await expect(keyboard).toBeVisible();
 
