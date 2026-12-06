@@ -1,0 +1,13 @@
+{
+  "name": "escriptorium-e2e",
+  "private": true,
+  "description": "End-to-end tests of eScriptorium (Playwright), see README.md",
+  "scripts": {
+    "test": "playwright test",
+    "report": "playwright show-report report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "^24.0.0"
+  }
+}
