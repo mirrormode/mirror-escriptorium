@@ -11,11 +11,17 @@
     <form method="post">
       {% csrf_token %}
       <fieldset>
+        <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
         {% render_field form.email required %}
+        <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
         {% render_field form.username required %}
+        <label for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
         {% render_field form.first_name %}
+        <label for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }}</label>
         {% render_field form.last_name %}
+        <label for="{{ form.password1.id_for_label }}">{{ form.password1.label }}</label>
         {% render_field form.password1 required %}
+        <label for="{{ form.password2.id_for_label }}">{{ form.password2.label }}</label>
         {% render_field form.password2 required %}
         <input type="submit" value="{% trans 'Signup' %}" class="btn btn-lg btn-success btn-block">
       </fieldset>

@@ -55,13 +55,12 @@ test.describe("an invited user", () => {
         // the link in the mail opens the sign-up form, filled from the invitation
         const page = await pageAs();
         await page.goto(await linkInMail(email, /https?:\/\/[^\s"<>]+\/accept\/[\w-]+\//));
-        // the form has placeholders but no labels: its fields go by name
-        const field = (name: string) => page.locator(`input[name="${name}"]`);
-        await expect(field("email")).toHaveValue(email);
-        await expect(field("first_name")).toHaveValue("Ada");
-        await field("username").fill(username);
-        await field("password1").fill(password);
-        await field("password2").fill(password);
+        const field = (label: string) => page.getByLabel(label, { exact: true });
+        await expect(field("Email address")).toHaveValue(email);
+        await expect(field("First name")).toHaveValue("Ada");
+        await field("Username").fill(username);
+        await field("Password").fill(password);
+        await field("Password confirmation").fill(password);
         await page.getByRole("button", { name: "Signup" }).click();
         await expect(page).toHaveURL(/\/login\/$/);
 
@@ -76,9 +75,9 @@ test.describe("an invited user", () => {
         await expect(page).toHaveURL(/\/password_reset\/done\/$/);
         await page.goto(await linkInMail(email, /https?:\/\/[^\s"<>]+\/reset\/[\w-]+\/[\w-]+\//));
         const newPassword = "Vellum-and-gall-77";
-        await page.locator('input[name="new_password1"]').fill(newPassword);
-        await page.locator('input[name="new_password2"]').fill(newPassword);
-        await page.locator('input[name="new_password2"]').press("Enter");
+        await page.getByLabel("New password:").fill(newPassword);
+        await page.getByLabel("Confirm password:").fill(newPassword);
+        await page.getByLabel("Confirm password:").press("Enter");
         await expect(page).toHaveURL(/\/reset\/done\/$/);
 
         await logIn(page, username, password);

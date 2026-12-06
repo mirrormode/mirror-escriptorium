@@ -149,6 +149,9 @@ class InvitationTestCase(TestCase):
         with self.assertNumQueries(3):
             response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
+        # every field has a label (email and names come filled in)
+        for field in ('email', 'username', 'first_name', 'last_name', 'password1', 'password2'):
+            self.assertContains(response, '<label for="id_%s">' % field)
 
         with self.assertNumQueries(10):  # +1: default user permissions lookup
             response = self.client.post(url, {
