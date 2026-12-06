@@ -169,6 +169,16 @@ def segmentation_batch_size(architecture):
             or getattr(settings, 'KRAKEN_TRAINING_BATCH_SIZE', None))
 
 
+def training_epochs(**defaults):
+    """The trainer's min_epochs and max_epochs: `defaults`, unless
+    KRAKEN_TRAINING_EPOCHS sets a fixed number of epochs (the nightly
+    end-to-end job trains for one or two)."""
+    epochs = getattr(settings, 'KRAKEN_TRAINING_EPOCHS', None)
+    if epochs:
+        return {'min_epochs': epochs, 'max_epochs': epochs}
+    return defaults
+
+
 @shared_task
 def qualify_model(model_pk):
     """Detects and persists an OcrModel's architecture from its file, off the request/training path."""
@@ -442,8 +452,8 @@ def fit_segmentation(load, architecture, qs, partition, topline, model, model_di
 
     trainer = KrakenTrainer(accelerator=accelerator,
                             devices=device,
-                            min_epochs=seg_train_config.min_epochs,
-                            max_epochs=seg_train_config.epochs,
+                            **training_epochs(min_epochs=seg_train_config.min_epochs,
+                                              max_epochs=seg_train_config.epochs),
                             precision=AMP_MODE,
                             enable_summary=False,
                             enable_progress_bar=False,
@@ -895,6 +905,7 @@ def train_(qs, document=None, transcription=None, model=None, user=None, collect
         room_pk = collection_pk if collection_pk else document.pk
         trainer = KrakenTrainer(accelerator=accelerator,
                                 devices=device,
+                                **training_epochs(),
                                 precision=AMP_MODE,
                                 enable_summary=False,
                                 enable_progress_bar=False,
