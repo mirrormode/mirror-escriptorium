@@ -166,12 +166,18 @@ export const fixture = (name: string) => path.join(__dirname, "..", "fixtures", 
  * Answers that are not 2xx throw, with the body, so a test says why.
  */
 export function api(page: Page) {
-    const call = async (method: string, url: string, data?: unknown) => {
+    const call = async (
+        method: string,
+        url: string,
+        data?: unknown,
+        multipart?: Record<string, string | { name: string; mimeType: string; buffer: Buffer }>,
+    ) => {
         const cookies = await page.context().cookies();
         const csrf = cookies.find((cookie) => cookie.name === "csrftoken")?.value ?? "";
         const response = await page.request.fetch(url, {
             method,
             data,
+            multipart,
             headers: { "X-CSRFToken": csrf, Referer: new URL(url, baseURL).href },
         });
         if (!response.ok()) {
@@ -184,6 +190,8 @@ export function api(page: Page) {
         post: (url: string, data: unknown) => call("POST", url, data),
         patch: (url: string, data: unknown) => call("PATCH", url, data),
         delete: (url: string) => call("DELETE", url),
+        upload: (url: string, multipart: Parameters<typeof call>[3]) =>
+            call("POST", url, undefined, multipart),
         /** every result of a paginated list */
         all: async (url: string) => {
             const results = [];
@@ -208,4 +216,12 @@ export async function newDocument(page: Page, name = unique("Document")): Promis
         line_offset: 0,
     });
     return document.pk;
+}
+
+/** Add a page to a document from a fixture image, under `name` (a page of
+ * the same name would be replaced). Returns the page as the API gives it. */
+export async function addPage(page: Page, documentId: number, file: string, name = file) {
+    return api(page).upload(`/api/documents/${documentId}/parts/`, {
+        image: { name, mimeType: "image/png", buffer: readFileSync(fixture(file)) },
+    });
 }
