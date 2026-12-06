@@ -413,7 +413,34 @@ class TextAnnotationComponentSerializer(serializers.ModelSerializer):
         return representation
 
 
-class ImageAnnotationSerializer(serializers.ModelSerializer):
+class AnnotationScopeMixin:
+    """Accept only the related objects of the page and document in the URL.
+
+    Without it the part, taxonomy, lines, transcription and component pks of
+    the body could name another user's objects.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        view = self.context.get('view')
+        if view is None or getattr(view, 'swagger_fake_view', False):
+            return
+        document_pk = view.kwargs['document_pk']
+        part_pk = view.kwargs['part_pk']
+        narrow_related(self.fields['part'], DocumentPart.objects.filter(
+            pk=part_pk, document=document_pk))
+        narrow_related(self.fields['taxonomy'], AnnotationTaxonomy.objects.filter(
+            document=document_pk))
+        narrow_related(self.fields['components'].child.fields['component'],
+                       AnnotationComponent.objects.filter(document=document_pk))
+        if 'transcription' in self.fields:
+            narrow_related(self.fields['transcription'], Transcription.objects.filter(
+                document=document_pk))
+            for name in ('start_line', 'end_line'):
+                narrow_related(self.fields[name], Line.objects.filter(document_part=part_pk))
+
+
+class ImageAnnotationSerializer(AnnotationScopeMixin, serializers.ModelSerializer):
     components = ImageAnnotationComponentSerializer(many=True)
     as_w3c = serializers.ReadOnlyField()
 
@@ -445,7 +472,7 @@ class ImageAnnotationSerializer(serializers.ModelSerializer):
         return anno
 
 
-class TextAnnotationSerializer(serializers.ModelSerializer):
+class TextAnnotationSerializer(AnnotationScopeMixin, serializers.ModelSerializer):
     components = TextAnnotationComponentSerializer(many=True)
     as_w3c = serializers.ReadOnlyField()
 
