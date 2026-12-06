@@ -25,6 +25,7 @@
                     type="checkbox"
                     class="sr-only"
                     :checked="selected"
+                    :aria-label="`Select ${page.name || page.filename || page.title || `Page ${page.pk}`}`"
                     readonly
                 >
                 <CheckCircleFilledIcon aria-hidden="true" />
