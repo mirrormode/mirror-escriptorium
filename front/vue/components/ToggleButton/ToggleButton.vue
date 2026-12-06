@@ -8,6 +8,7 @@
             class="sr-only"
             :disabled="disabled"
             :checked="checked"
+            :aria-label="ariaLabel || undefined"
             @change="onChange"
         >
         <!-- slot for an icon -->
@@ -51,6 +52,13 @@ export default {
          * Text that appears as the button's label
          */
         label: {
+            type: String,
+            default: "",
+        },
+        /**
+         * Accessible name of a toggle that only shows an icon
+         */
+        ariaLabel: {
             type: String,
             default: "",
         },

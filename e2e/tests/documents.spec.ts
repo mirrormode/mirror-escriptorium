@@ -8,9 +8,9 @@ import type { Page } from "@playwright/test";
 
 test.use({ storageState: authFile("owner") });
 
-/** The menu next to the document's title (its button has no name). */
+/** The menu next to the document's title. */
 async function documentMenu(page: Page, item: string) {
-    await page.locator(".escr-document-details .escr-card-actions button").first().click();
+    await page.getByRole("button", { name: "Document menu" }).click();
     await page.getByRole("button", { name: item, exact: true }).or(page.getByText(item, { exact: true })).first().click();
 }
 

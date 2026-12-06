@@ -41,8 +41,7 @@ test("start a training from the training page and cancel it", async ({ page }) =
     try {
         // cancel it from the models page
         await page.goto("/models/");
-        // (an icon button: its title gives it no accessible name here)
-        await page.getByRole("row", { name: new RegExp(modelName) }).locator("button.cancel-training").click();
+        await page.getByRole("row", { name: new RegExp(modelName) }).getByRole("button", { name: "Cancel training" }).click();
         await expect.poll(async () => (await model())?.training).toBe(false);
     } finally {
         // a training left running would hold a worker for the other tests
@@ -81,7 +80,7 @@ test("upload a model, share it with a user, delete it", async ({ page, pageAs })
     // delete it from the models page
     page.on("dialog", (dialog) => dialog.accept());
     await page.goto("/models/");
-    await row.locator("button.btn-danger").click();
+    await row.getByRole("button", { name: "Delete model" }).click();
     await expect(row).toHaveCount(0);
     expect((await api(page).all("/api/models/")).some((m: Model) => m.name === modelName)).toBe(false);
 });

@@ -27,6 +27,7 @@
                 :checked="tool === 'add-lines'"
                 :disabled="disabled"
                 :on-change="() => toggleTool('add-lines')"
+                aria-label="Add lines (A)"
             >
                 <template #button-icon>
                     <LineToolIcon />
@@ -50,6 +51,7 @@
                     :checked="regionLabelsEnabled"
                     :disabled="disabled"
                     :on-change="onToggleRegionLabels"
+                    aria-label="Toggle region labels"
                 >
                     <template #button-icon>
                         <i class="fas fa-tag" />
@@ -72,6 +74,7 @@
                     :checked="tool === 'add-regions'"
                     :disabled="disabled"
                     :on-change="() => toggleTool('add-regions')"
+                    aria-label="Add region (A)"
                 >
                     <template #button-icon>
                         <RegionToolIcon />
@@ -94,6 +97,7 @@
                 :checked="tool === 'cut'"
                 :disabled="disabled"
                 :on-change="() => toggleTool('cut')"
+                aria-label="Cut (C)"
             >
                 <template #button-icon>
                     <ScissorsIcon />
@@ -344,6 +348,7 @@
             <EscrButton
                 class="attach-detach-toolbar"
                 color="text"
+                :aria-label="toolbarDetached ? 'Attach toolbar' : 'Detach toolbar'"
                 :on-click="toggleToolbarDetached"
                 :disabled="disabled"
             >

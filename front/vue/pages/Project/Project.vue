@@ -18,6 +18,7 @@
                                 :open-menu="openProjectMenu"
                                 :disabled="loading"
                                 :items="projectMenuItems"
+                                label="Project menu"
                             />
                             <EditProjectModal
                                 v-if="editModalOpen"

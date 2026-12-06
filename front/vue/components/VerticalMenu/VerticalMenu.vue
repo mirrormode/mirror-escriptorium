@@ -12,6 +12,7 @@
             size="small"
             color="text"
             round
+            :aria-label="label"
             :on-click="openMenu"
             :disabled="disabled"
         >
@@ -91,6 +92,13 @@ export default {
         isOpen: {
             type: Boolean,
             default: false,
+        },
+        /**
+         * Accessible name of the "open menu" button, which only shows an icon.
+         */
+        label: {
+            type: String,
+            default: "Open menu",
         },
         /**
          * List of menu items, which should each meet the following spec:
