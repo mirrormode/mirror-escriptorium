@@ -71,10 +71,18 @@ tests:
   #   - schedules
 
   script:
-    # tblib: lets --parallel workers send a failing test's traceback back
-    - pip install -r app/requirements.txt tblib
+    # tblib: lets --parallel workers send a failing test's traceback back;
+    # unittest-xml-reporting: the JUnit report (see escriptorium/test_runner.py)
+    - pip install -r app/requirements.txt tblib unittest-xml-reporting
     # one worker per CPU, each with its own database (see escriptorium/test_runner.py)
-    - python app/manage.py test --parallel -v 2 users api versioning imports core escriptorium reporting
+    - TEST_JUNIT_FILE="$CI_PROJECT_DIR/junit-tests.xml" python app/manage.py test --parallel -v 2 users api versioning imports core escriptorium reporting
+
+  # GitLab shows the tests of each pipeline (Tests tab) and of an MR
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    reports:
+      junit: junit-tests.xml
 
 js-tests:
   stage: test
