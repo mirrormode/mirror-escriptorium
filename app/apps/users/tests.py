@@ -62,14 +62,17 @@ class AuthTestCase(TestCase):
 
     def test_navigation_logs_out_with_a_post(self):
         # Django 5 only accepts a POST on the logout view
-        logout = 'action="%s"' % reverse('logout')
         self.client.login(username="test", password="test")
-        for legacy_mode in (True, False):
-            User.objects.filter(username="test").update(legacy_mode=legacy_mode)
-            response = self.client.get(reverse('projects-list'))
-            self.assertNotContains(response, 'href="%s"' % reverse('logout'))
-            self.assertContains(response, logout)
-            self.assertContains(response, 'csrfmiddlewaretoken')
+        User.objects.filter(username="test").update(legacy_mode=True)
+        response = self.client.get(reverse('projects-list'))
+        self.assertNotContains(response, 'href="%s"' % reverse('logout'))
+        self.assertContains(response, 'action="%s"' % reverse('logout'))
+
+        # the new navigation's form is drawn by Vue (see the E2E account
+        # spec): it gets the CSRF token from the page
+        User.objects.filter(username="test").update(legacy_mode=False)
+        response = self.client.get(reverse('projects-list'))
+        self.assertRegex(response.content.decode(), r'csrf-token="\w+"')
 
 
 class InvitationTestCase(TestCase):
