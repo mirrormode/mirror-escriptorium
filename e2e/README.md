@@ -16,6 +16,27 @@ worker, daphne for HTTP and websockets.
   console error, a server error (5xx) or a missing static file, even if the
   test's own assertions pass. Import `test` and `expect` from there.
 - `tests/smoke.spec.ts` opens every main page for the user who may open it.
+- One spec per user path, each test on objects of its own:
+
+  | Spec | What it does |
+  |---|---|
+  | `account` | log in and out, sign up from an invitation, reset a password |
+  | `documents` | create, edit and delete projects and documents |
+  | `import` | images, PDF, IIIF, ALTO, PAGE and METS imports |
+  | `images` | reorder, delete and rotate pages |
+  | `segmentation` | the default model on a page (real kraken), the editor |
+  | `transcription` | the transcription modal, history, layer comparison, a model upload and OCR |
+  | `annotations` | the ontology, image and text annotations |
+  | `export` | every export format, the downloads page |
+  | `sharing` | documents, projects and teams |
+  | `models` | model rights and deletion, a training started then canceled, quotas |
+  | `tasks` | task monitoring, canceling, report pages |
+  | `staff` | instance status, quotas leaderboard |
+
+`fixtures/` holds the files the tests upload, made by `make_fixtures.py`:
+small page images with real text (the segmentation finds their lines),
+their ALTO, PAGE, PDF and METS versions, and an untrained recognition
+model.
 
 ## Seeded data
 
