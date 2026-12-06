@@ -26,11 +26,8 @@
 {% endblock extrascript %}
 
 
-{% if not request.user.legacy_mode %}
-    {# hide legacy UI alerts #}
-    {% block legacy_alerts %}
-    {% endblock %}
-{% endif %}
+{# test inside the block: an if around a block is ignored in a child template #}
+{% block legacy_alerts %}{% if request.user.legacy_mode %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block extrastyle %}
     {% if not request.user.legacy_mode %}
