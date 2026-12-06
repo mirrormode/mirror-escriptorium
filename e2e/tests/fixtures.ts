@@ -26,11 +26,7 @@ export interface PageProblems {
 }
 
 /** Other hosts the app's pages load from, not reported. */
-const EXTERNAL_HOSTS_ALLOWED = [
-    // the homepage, credits and contributors pages use Google Fonts
-    "fonts.googleapis.com",
-    "fonts.gstatic.com",
-];
+const EXTERNAL_HOSTS_ALLOWED: string[] = [];
 
 /**
  * Collect JS errors, console errors and server errors of a page, and

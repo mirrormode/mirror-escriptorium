@@ -451,3 +451,13 @@ class UserModelsTestCase(TestCase):
         self.assertIn(training, listed)
         self.assertNotIn(failed, listed)
         self.assertContains(response, 'cancel-training')
+
+
+class ThirdPartyTestCase(TestCase):
+    def test_pages_do_not_contact_google_fonts(self):
+        # the fonts are served by the app (front/fonts)
+        for name in ('home', 'credits', 'contributors'):
+            response = self.client.get(reverse(name))
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, 'fonts.googleapis.com')
+            self.assertNotContains(response, 'fonts.gstatic.com')
