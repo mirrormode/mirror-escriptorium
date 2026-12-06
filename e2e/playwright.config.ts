@@ -21,6 +21,7 @@ export default defineConfig({
           ]
         : [["list"], ["html", { open: "never", outputFolder: "report" }]],
     use: {
+        // keep in step with fixtures.ts
         baseURL: process.env.E2E_BASE_URL ?? "http://localhost:8000",
         trace: "retain-on-failure",
         video: "retain-on-failure",

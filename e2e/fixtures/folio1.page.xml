@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PcGts xmlns="http://schema.primaresearch.org/PAGE/gts/pagecontent/2013-07-15"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://schema.primaresearch.org/PAGE/gts/pagecontent/2013-07-15 http://schema.primaresearch.org/PAGE/gts/pagecontent/2013-07-15/pagecontent.xsd">
+  <Metadata><Creator>eScriptorium e2e fixtures</Creator><Created>2026-01-01T00:00:00</Created><LastChange>2026-01-01T00:00:00</LastChange></Metadata>
+  <Page imageFilename="folio1.png" imageWidth="1000" imageHeight="600">
+    <TextRegion id="folio1_r">
+      <Coords points="80,110 920,110 920,450 80,450"/>
+      <TextLine id="folio1_l0">
+        <Coords points="100,135 900,135 900,185 100,185"/>
+        <Baseline points="100,180 900,180"/>
+        <TextEquiv><Unicode>Incipit liber primus</Unicode></TextEquiv>
+      </TextLine>
+      <TextLine id="folio1_l1">
+        <Coords points="100,255 900,255 900,305 100,305"/>
+        <Baseline points="100,300 900,300"/>
+        <TextEquiv><Unicode>de natura rerum</Unicode></TextEquiv>
+      </TextLine>
+      <TextLine id="folio1_l2">
+        <Coords points="100,375 900,375 900,425 100,425"/>
+        <Baseline points="100,420 900,420"/>
+        <TextEquiv><Unicode>capitulum primum</Unicode></TextEquiv>
+      </TextLine>
+    </TextRegion>
+  </Page>
+</PcGts>

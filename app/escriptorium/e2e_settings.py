@@ -22,3 +22,8 @@ EMAIL_FILE_PATH = os.getenv('E2E_MAIL_DIR', os.path.join(BASE_DIR, 'e2e_mail'))
 
 # no captcha to solve on the sign-up and contact forms
 CAPTCHA_TEST_MODE = True
+
+# the files the tests upload, and the IIIF manifest of e2e_urls
+E2E_FIXTURES_DIR = os.path.join(BASE_DIR, '..', 'e2e', 'fixtures')
+# that manifest is served by the app itself, on localhost
+IMPORT_ALLOW_PRIVATE_ADDRESSES = True
