@@ -3,7 +3,7 @@
     python e2e/fixtures/make_fixtures.py   # needs Pillow (the app's image)
 
 The output is committed; run this again only to change it. Two pages of
-three dark "lines" each, as the seeded document's (see e2e_seed), and:
+three lines of text each, as the seeded document's (see e2e_seed), and:
 
 - folio1.png, folio2.png: the page images
 - scan.pdf: the same two pages as a PDF
@@ -16,7 +16,7 @@ import io
 import os
 import zipfile
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -29,15 +29,13 @@ TEXTS = {
 }
 
 
-def page(index):
+def page(name):
+    """The page's three lines of text, which a segmentation model finds."""
     image = Image.new('L', (WIDTH, HEIGHT), 235)
     draw = ImageDraw.Draw(image)
-    for y in LINE_Y:
-        x = LINE_X[0]
-        while x < LINE_X[1] - 60:
-            width = 40 + (x * 7 + index * 13) % 80
-            draw.rectangle([x, y - 40, min(x + width, LINE_X[1]), y], fill=30)
-            x += width + 25
+    font = ImageFont.load_default(size=48)
+    for y, text in zip(LINE_Y, TEXTS[name]):
+        draw.text((LINE_X[0], y), text, font=font, fill=20, anchor='ls')
     return image
 
 
@@ -118,7 +116,7 @@ METS = '''<?xml version="1.0" encoding="UTF-8"?>
 
 
 def main():
-    pages = {name: page(i) for i, name in enumerate(TEXTS)}
+    pages = {name: page(name) for name in TEXTS}
 
     def write(name, content):
         mode = 'wb' if isinstance(content, bytes) else 'w'
