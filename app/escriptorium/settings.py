@@ -361,6 +361,16 @@ WEBPACK_LOADER = {
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    # easy-thumbnails >= 2.9 reads its storage from this alias, and falls back
+    # to 'default' without it. The thumbnails it already knows are recorded
+    # with a hash of this class: another class would orphan them (they would
+    # stay on disk when their image is deleted).
+    'easy_thumbnails': {'BACKEND': 'easy_thumbnails.storage.ThumbnailFileSystemStorage'},
+}
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
