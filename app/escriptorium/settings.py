@@ -51,6 +51,9 @@ ALLOWED_HOSTS = ['*']
 ASGI_APPLICATION = "escriptorium.asgi.application"
 
 INSTALLED_APPS = [
+    # first: since channels 4, daphne's runserver is what serves the websockets
+    # in development (channels no longer replaces the runserver command)
+    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
