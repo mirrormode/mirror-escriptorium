@@ -91,6 +91,7 @@ class ImportForm(BootstrapFormMixin, forms.Form):
         help_text=_("Destroys existing regions, lines and any bound transcription before importing."))
     iiif_uri = forms.URLField(
         required=False,
+        assume_scheme='https',
         label=_("IIIF manifest URI"),
         help_text=_("exp: https://gallica.bnf.fr/iiif/ark:/12148/btv1b10224708f/manifest.json"))
     resume_import = forms.BooleanField(
@@ -103,6 +104,7 @@ class ImportForm(BootstrapFormMixin, forms.Form):
         initial=True)
     mets_uri = forms.URLField(
         required=False,
+        assume_scheme='https',
         label=_("METS file URI"))
 
     def __init__(self, document, user, *args, **kwargs):

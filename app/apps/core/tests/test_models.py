@@ -10,6 +10,8 @@ from unittest.mock import patch
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.test import override_settings
+from easy_thumbnails.files import get_thumbnailer
+from easy_thumbnails.models import Thumbnail
 from PIL import Image
 
 from core.models import LineTranscription, OcrModel, Transcription
@@ -726,3 +728,26 @@ class CompressTestCase(CoreFactoryTestCase):
         with patch('core.models.subprocess.check_call') as check_call:
             part.compress()
         check_call.assert_not_called()
+
+
+class ThumbnailStorageTestCase(CoreFactoryTestCase):
+    # what easy-thumbnails recorded in easy_thumbnails_thumbnail.storage_hash
+    # before 2.9 (md5 of 'easy_thumbnails.storage.ThumbnailFileSystemStorage'):
+    # the thumbnails of existing instances are recorded with it
+    THUMBNAIL_STORAGE_HASH = 'd26becbf46ac48eda79c7a39a13a02dd'
+
+    def test_thumbnails_are_deleted_with_their_part(self):
+        part = self.factory.make_part()
+        thumbnail = get_thumbnailer(part.image).get_thumbnail(settings.THUMBNAIL_ALIASES['']['card'])
+        thumbnail_path = thumbnail.path
+        self.assertTrue(os.path.exists(thumbnail_path))
+        # the same hash as before the upgrade, or the existing rows stop matching
+        self.assertEqual(
+            list(Thumbnail.objects.filter(source__name=part.image.name).values_list('storage_hash', flat=True)),
+            [self.THUMBNAIL_STORAGE_HASH])
+
+        part.delete()
+        self.factory.cleanup_registry.remove(part)
+
+        self.assertFalse(os.path.exists(thumbnail_path))
+        self.assertFalse(Thumbnail.objects.filter(source__name=part.image.name).exists())
