@@ -1,7 +1,10 @@
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
+
+from escriptorium.context_processors import esc_languages
+from users.models import User
 
 
 class APIAuthURLTestCase(TestCase):
@@ -58,3 +61,66 @@ class HealthTestCase(TestCase):
             response = self.client.get(reverse('health-ready'))
 
         self.assertEqual(len(response.json()['checks']['database']), 200)
+
+
+THREE_LANGUAGES = [('en', 'English'), ('fr', 'French'), ('de', 'German')]
+
+
+class LanguageSwitcherTestCase(TestCase):
+    def test_context_uses_local_names(self):
+        with override_settings(LANGUAGES=THREE_LANGUAGES):
+            context = esc_languages(RequestFactory().get('/'))
+        self.assertEqual(context['ESC_LANGUAGES'], [
+            {'code': 'en', 'name': 'English'},
+            {'code': 'fr', 'name': 'français'},
+            {'code': 'de', 'name': 'Deutsch'},
+        ])
+
+    def test_context_accepts_a_language_unknown_to_django(self):
+        with override_settings(LANGUAGES=[('en', 'English'), ('x-own', 'Own language')]):
+            context = esc_languages(RequestFactory().get('/'))
+        self.assertEqual(context['ESC_LANGUAGES'][1],
+                         {'code': 'x-own', 'name': 'Own language'})
+
+    @override_settings(LANGUAGES=THREE_LANGUAGES)
+    def test_navigation_gets_the_languages(self):
+        response = self.client.get(reverse('login'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'set-language-url="%s"' % reverse('set_language'))
+        self.assertContains(response, 'current-language="en"')
+        # the list is JSON in an HTML attribute, read by Vue as an expression
+        self.assertContains(
+            response,
+            '{&quot;code&quot;: &quot;de&quot;, &quot;name&quot;: &quot;Deutsch&quot;}')
+
+    @override_settings(LANGUAGES=THREE_LANGUAGES)
+    def test_legacy_navbar_lists_the_languages(self):
+        user = User.objects.create(username='legacy', email='legacy@test.com',
+                                   legacy_mode=True)
+        self.client.force_login(user)
+        response = self.client.get(reverse('profile'))
+        self.assertEqual(response.status_code, 200)
+        for code, name in (('en', 'English'), ('fr', 'français'), ('de', 'Deutsch')):
+            self.assertContains(
+                response,
+                '<button class="btn" type="submit" name="language" title="%s" value="%s">'
+                % (name, code))
+
+    def test_legacy_navbar_has_no_switcher_for_one_language(self):
+        user = User.objects.create(username='legacy', email='legacy@test.com',
+                                   legacy_mode=True)
+        self.client.force_login(user)
+        with override_settings(LANGUAGES=[('en', 'English')]):
+            response = self.client.get(reverse('profile'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'name="language"')
+
+    @override_settings(LANGUAGES=THREE_LANGUAGES)
+    def test_switching_the_language(self):
+        login = reverse('login')
+        response = self.client.post(reverse('set_language'),
+                                    {'language': 'fr', 'next': login})
+        self.assertRedirects(response, login)
+        response = self.client.get(login)
+        self.assertContains(response, '<html lang="fr"')
+        self.assertContains(response, 'current-language="fr"')
