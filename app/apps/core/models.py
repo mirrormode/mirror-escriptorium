@@ -2412,7 +2412,7 @@ class OcrModelRight(models.Model):
             # User XOR Group is the owner of this access right
             models.CheckConstraint(
                 name="user_xor_group",
-                check=(
+                condition=(
                     models.Q(group_id__isnull=False, user_id__isnull=True)
                     | models.Q(group_id__isnull=True, user_id__isnull=False)
                 )

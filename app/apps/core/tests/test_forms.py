@@ -4,9 +4,10 @@ from unittest.mock import patch
 
 from django.forms import ValidationError
 
-from core.forms import AlignForm, RegionTypesFormMixin
+from core.forms import AlignForm, ProjectForm, RegionTypesFormMixin
 from core.models import BlockType, DocumentPart
 from core.tests.factory import CoreFactoryTestCase
+from imports.forms import ImportForm
 
 
 class RegionTypesFormMixinTestCase(CoreFactoryTestCase):
@@ -242,3 +243,18 @@ class AlignFormTestCase(CoreFactoryTestCase):
             gap=600,
             add_hyphens=False,
         )
+
+
+class URLSchemeTestCase(CoreFactoryTestCase):
+    """A URL typed without its scheme gets https:// (Django 6's default)"""
+
+    def test_project_guidelines(self):
+        form = ProjectForm(data={'name': 'project', 'guidelines': 'example.org/guidelines'})
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['guidelines'], 'https://example.org/guidelines')
+
+    def test_import_uris(self):
+        for name in ('iiif_uri', 'mets_uri'):
+            with self.subTest(field=name):
+                self.assertEqual(ImportForm.base_fields[name].clean('example.org/manifest.json'),
+                                 'https://example.org/manifest.json')
