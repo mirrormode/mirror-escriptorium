@@ -2605,3 +2605,13 @@ class AnnotationTestCase(CoreFactoryTestCase):
         for kind, data in (('image', image), ('text', text)):
             resp = self.client.post(self.uri(kind), data, content_type='application/json')
             self.assertEqual(resp.status_code, 201, resp.content)
+
+
+
+class LineTranscriptionContentCleanupTestCase(CoreFactoryTestCase):
+    def test_cleanup_keeps_the_formatting_tags(self):
+        from api.serializers import LineTranscriptionSerializer
+        cleanup = LineTranscriptionSerializer().cleanup
+        self.assertEqual(cleanup('<em>a</em> <strong>b</strong> <s>c</s> <u>d</u>'),
+                         '<em>a</em> <strong>b</strong> <s>c</s> <u>d</u>')
+        self.assertEqual(cleanup('<em class="x">a</em> & b'), '<em>a</em> & b')
