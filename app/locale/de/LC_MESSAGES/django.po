@@ -1726,6 +1726,10 @@ msgstr "Abmelden"
 msgid "Login"
 msgstr "Anmelden"
 
+#: escriptorium/templates/base.html
+msgid "Switch language"
+msgstr "Sprache wechseln"
+
 #: escriptorium/templates/core/contributors.html
 #: escriptorium/templates/core/home.html
 msgid "Contributors"

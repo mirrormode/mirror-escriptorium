@@ -1736,6 +1736,10 @@ msgstr "Déconnexion"
 msgid "Login"
 msgstr "Login"
 
+#: escriptorium/templates/base.html
+msgid "Switch language"
+msgstr "Changer de langue"
+
 #: escriptorium/templates/core/contributors.html
 #: escriptorium/templates/core/home.html
 msgid "Contributors"
