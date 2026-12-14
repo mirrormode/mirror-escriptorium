@@ -112,7 +112,7 @@ class DocumentTestCase(TestCase):
         })
 
         self.assertEqual(resp.status_code, 200)
-        self.assertFormError(resp, 'import_form', 'file', 'This field is required.')
+        self.assertFormError(resp.context['import_form'], 'file', 'This field is required.')
 
     def test_import_ontology_not_json_or_yaml_file(self):
         self.client.force_login(self.user)
@@ -123,7 +123,7 @@ class DocumentTestCase(TestCase):
 
         self.assertEqual(resp.status_code, 200)
         self.assertFormError(
-            resp, 'import_form', 'file',
+            resp.context['import_form'], 'file',
             'File extension “xml” is not allowed. Allowed extensions are: json, yaml, yml.'
         )
 

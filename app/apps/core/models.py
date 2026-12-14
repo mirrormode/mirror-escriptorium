@@ -2056,7 +2056,9 @@ class Line(CascadeUpdate, OrderedModel):
             (box[2], box[1]),
         ]
 
-    box = cached_property(get_box, set_box)
+    # Django < 5 took a second argument, `name`, and ignored it: set_box was never
+    # called by `line.box = ...`, which only replaces the cached value. Kept so.
+    box = cached_property(get_box)
 
     def make_external_id(self):
         self.external_id = "eSc_line_%s" % str(uuid.uuid4())[:8]
