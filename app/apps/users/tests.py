@@ -55,10 +55,24 @@ class AuthTestCase(TestCase):
     def test_logout(self):
         self.client.login(username="test", password="test")
         with self.assertNumQueries(4):
-            response = self.client.get(reverse('logout'))
+            response = self.client.post(reverse('logout'))
         self.assertEqual(response.status_code, 302)
         user = get_user(self.client)
         self.assertFalse(user.is_authenticated)
+
+    def test_navigation_logs_out_with_a_post(self):
+        # Django 5 only accepts a POST on the logout view
+        self.client.login(username="test", password="test")
+        User.objects.filter(username="test").update(legacy_mode=True)
+        response = self.client.get(reverse('projects-list'))
+        self.assertNotContains(response, 'href="%s"' % reverse('logout'))
+        self.assertContains(response, 'action="%s"' % reverse('logout'))
+
+        # the new navigation's form is drawn by Vue (see the E2E account
+        # spec): it gets the CSRF token from the page
+        User.objects.filter(username="test").update(legacy_mode=False)
+        response = self.client.get(reverse('projects-list'))
+        self.assertRegex(response.content.decode(), r'csrf-token="\w+"')
 
 
 class InvitationTestCase(TestCase):
@@ -135,6 +149,9 @@ class InvitationTestCase(TestCase):
         with self.assertNumQueries(3):
             response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
+        # every field has a label (email and names come filled in)
+        for field in ('email', 'username', 'first_name', 'last_name', 'password1', 'password2'):
+            self.assertContains(response, '<label for="id_%s">' % field)
 
         with self.assertNumQueries(10):  # +1: default user permissions lookup
             response = self.client.post(url, {

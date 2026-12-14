@@ -26,6 +26,7 @@ worker, daphne for HTTP and websockets.
   | `images` | reorder, delete and rotate pages |
   | `segmentation` | the default model on a page (real kraken), the editor |
   | `transcription` | the transcription modal, history, layer comparison, a model upload and OCR |
+  | `keyboard` | the virtual keyboard in the transcription modal, with a keyboard set up in the browser |
   | `annotations` | the ontology, image and text annotations |
   | `export` | every export format, the downloads page |
   | `sharing` | documents, projects and teams |

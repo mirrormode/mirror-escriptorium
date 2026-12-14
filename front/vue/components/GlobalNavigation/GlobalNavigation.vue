@@ -188,9 +188,20 @@
                             </a>
                         </li>
                         <li class="new-section">
-                            <a href="/logout/">
-                                <span>Logout</span>
-                            </a>
+                            <!-- logging out changes state: a POST, not a link -->
+                            <form
+                                method="post"
+                                action="/logout/"
+                            >
+                                <input
+                                    type="hidden"
+                                    name="csrfmiddlewaretoken"
+                                    :value="csrfToken"
+                                >
+                                <button type="submit">
+                                    <span>Logout</span>
+                                </button>
+                            </form>
                         </li>
                     </ul>
                 </template>
@@ -259,6 +270,11 @@ export default {
         searchDisabled: {
             type: Boolean,
             required: true,
+        },
+        /** For the logout form. */
+        csrfToken: {
+            type: String,
+            default: "",
         },
     },
     data() {

@@ -88,6 +88,7 @@
                     <h2>Line #{{ line.order + 1 }}</h2>
                     <EscrButton
                         color="text"
+                        :aria-label="readDirection === 'rtl' ? 'Next line' : 'Previous line'"
                         :on-click="() => editLine(readDirection === 'rtl' ? 'next' : 'previous')"
                         size="small"
                     >
@@ -97,6 +98,7 @@
                     </EscrButton>
                     <EscrButton
                         color="text"
+                        :aria-label="readDirection === 'rtl' ? 'Previous line' : 'Next line'"
                         :on-click="() => editLine(readDirection === 'rtl' ? 'previous' : 'next')"
                         size="small"
                     >
@@ -108,6 +110,7 @@
                         <ToggleButton
                             class="escr-vk-toggle"
                             size="small"
+                            aria-label="Virtual keyboard"
                             :checked="isVKEnabled"
                             :on-change="toggleVK"
                         >
@@ -143,6 +146,7 @@
                     <div class="escr-line-modal-right">
                         <EscrButton
                             color="text"
+                            aria-label="Close"
                             :on-click="() => close()"
                             size="small"
                         >

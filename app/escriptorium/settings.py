@@ -51,6 +51,9 @@ ALLOWED_HOSTS = ['*']
 ASGI_APPLICATION = "escriptorium.asgi.application"
 
 INSTALLED_APPS = [
+    # first: since channels 4, daphne's runserver is what serves the websockets
+    # in development (channels no longer replaces the runserver command)
+    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -184,7 +187,6 @@ LOGOUT_REDIRECT_URL = '/'
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'UTC'
 USE_I18N = True
-USE_L10N = True
 USE_TZ = True
 ESC_LANGUAGES = os.getenv('ESC_LANGUAGES', 'en').split(',')
 LANGUAGES = [
@@ -357,6 +359,16 @@ WEBPACK_LOADER = {
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    # easy-thumbnails >= 2.9 reads its storage from this alias, and falls back
+    # to 'default' without it. The thumbnails it already knows are recorded
+    # with a hash of this class: another class would orphan them (they would
+    # stay on disk when their image is deleted).
+    'easy_thumbnails': {'BACKEND': 'easy_thumbnails.storage.ThumbnailFileSystemStorage'},
+}
 
 LOGGING = {
     'version': 1,

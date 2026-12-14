@@ -8,9 +8,9 @@ import type { Page } from "@playwright/test";
 
 test.use({ storageState: authFile("owner") });
 
-/** The menu next to the document's title (its button has no name). */
+/** The menu next to the document's title. */
 async function documentMenu(page: Page, item: string) {
-    await page.locator(".escr-document-details .escr-card-actions button").first().click();
+    await page.getByRole("button", { name: "Document menu" }).click();
     await page.getByRole("button", { name: item, exact: true }).or(page.getByText(item, { exact: true })).first().click();
 }
 
@@ -77,7 +77,9 @@ test("create a project and a document, edit it, delete it", async ({ page }) => 
     await expect(page.getByRole("heading", { level: 1, name: renamed })).toBeVisible();
     expect(await (await page.request.get(api)).json()).toMatchObject({ read_direction: "ltr" });
 
-    // delete
+    // delete, once the dashboard has loaded: a request still in flight after
+    // the delete gets a 403 and shows as a page error
+    await page.waitForLoadState("networkidle");
     await documentMenu(page, "Delete Document");
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(page).not.toHaveURL(new RegExp(`/document/${documentId}/`));

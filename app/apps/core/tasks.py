@@ -68,6 +68,21 @@ class DidNotConverge(Exception):
     pass
 
 
+# a recognition training keeps a tenth of its lines to evaluate the model
+MIN_TRAINING_LINES = 10
+
+
+class NotEnoughTrainingData(Exception):
+    def __init__(self, count):
+        self.count = count
+        super().__init__(count)
+
+    def message(self):
+        return _("Training needs at least %(minimum)d transcribed lines, it got %(count)d: "
+                 "a tenth of them are kept to evaluate the model.") % {
+                     'minimum': MIN_TRAINING_LINES, 'count': self.count}
+
+
 def read_kraken_meta(file_path):
     import json
 
@@ -814,6 +829,8 @@ def train_(qs, document=None, transcription=None, model=None, user=None, collect
                                   image=F('line__document_part__image')))
 
     # shuffle ground truth lines
+    if len(ground_truth) < MIN_TRAINING_LINES:
+        raise NotEnoughTrainingData(len(ground_truth))
     np.random.default_rng(241960353267317949653744176059648850006).shuffle(ground_truth)
     partition = int(len(ground_truth) / 10)
 
@@ -976,6 +993,13 @@ def train(transcription_pk=None, model_pk=None, task_group_pk=None,
         user.notify(_("The model did not converge, probably because of lack of data."),
                     id="training-warning", level='warning')
         model.delete()
+
+    except NotEnoughTrainingData as e:
+        send_event('document', document.pk, "training:error", {
+            "id": model.pk,
+        })
+        if user:
+            user.notify(e.message(), id="training-error", level='danger')
 
     except Exception as e:
         send_event('document', document.pk, "training:error", {
@@ -1303,6 +1327,12 @@ def train_from_collection(collection_pk=None, model_pk=None, task_group_pk=None,
                 level="warning",
             )
         model.delete()
+    except NotEnoughTrainingData as e:
+        send_event(
+            "collection", collection_pk, "training:error", {"id": model.pk}
+        )
+        if user:
+            user.notify(e.message(), id="training-error", level="danger")
     except Exception as e:
         send_event(
             "collection",

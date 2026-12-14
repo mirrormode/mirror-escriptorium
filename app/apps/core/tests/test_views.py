@@ -112,7 +112,7 @@ class DocumentTestCase(TestCase):
         })
 
         self.assertEqual(resp.status_code, 200)
-        self.assertFormError(resp, 'import_form', 'file', 'This field is required.')
+        self.assertFormError(resp.context['import_form'], 'file', 'This field is required.')
 
     def test_import_ontology_not_json_or_yaml_file(self):
         self.client.force_login(self.user)
@@ -123,7 +123,7 @@ class DocumentTestCase(TestCase):
 
         self.assertEqual(resp.status_code, 200)
         self.assertFormError(
-            resp, 'import_form', 'file',
+            resp.context['import_form'], 'file',
             'File extension “xml” is not allowed. Allowed extensions are: json, yaml, yml.'
         )
 
@@ -429,3 +429,35 @@ class OcrModelRightsTestCase(TestCase):
 
         self.client.post(self.delete_url())
         self.assertFalse(OcrModelRight.objects.filter(pk=self.right.pk).exists())
+
+
+class UserModelsTestCase(TestCase):
+    def setUp(self):
+        self.factory = CoreFactory()
+        self.user = self.factory.make_user()
+
+    def make_model(self, name, **kwargs):
+        return OcrModel.objects.create(name=name, owner=self.user,
+                                       job=OcrModel.MODEL_JOB_RECOGNIZE,
+                                       file_size=0, **kwargs)
+
+    def test_a_model_in_training_is_listed_before_it_has_a_file(self):
+        training = self.make_model('in training', training=True)
+        failed = self.make_model('failed training')
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('user-models'))
+        self.assertEqual(response.status_code, 200)
+        listed = list(response.context['page_obj'])
+        self.assertIn(training, listed)
+        self.assertNotIn(failed, listed)
+        self.assertContains(response, 'cancel-training')
+
+
+class ThirdPartyTestCase(TestCase):
+    def test_pages_do_not_contact_google_fonts(self):
+        # the fonts are served by the app (front/fonts)
+        for name in ('home', 'credits', 'contributors'):
+            response = self.client.get(reverse(name))
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, 'fonts.googleapis.com')
+            self.assertNotContains(response, 'fonts.gstatic.com')

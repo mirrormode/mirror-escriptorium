@@ -38,6 +38,8 @@ async function uploadImages(page: Page, documentId: number, files: string[]) {
 test("images, from the dropzone", async ({ page }) => {
     const documentId = await newDocument(page);
     await uploadImages(page, documentId, ["folio1.png", "folio2.png"]);
+    // the counter follows the new pages
+    await expect(page.locator(".escr-parts-count")).toHaveText("2 images");
     const parts = await api(page).all(`/api/documents/${documentId}/parts/`);
     expect(parts.map((part: { filename: string }) => part.filename).sort()).toEqual(["folio1.png", "folio2.png"]);
 });
@@ -93,4 +95,23 @@ test("a METS zip: images, lines and their text", async ({ page }) => {
     await expect
         .poll(() => transcribedLines(page, documentId, parts[1].pk), { timeout: 60_000 })
         .toEqual(["Explicit liber primus", "incipit secundus", "de caelo et mundo"]);
+});
+
+test("a file the server refuses: the modal says why", async ({ page, pageProblems }) => {
+    const documentId = await newDocument(page);
+    await uploadImages(page, documentId, ["folio1.png"]);
+
+    await openImport(page, documentId, "XML / ZIP");
+    await page.locator('input[type="file"][accept=".zip,.xml"]').setInputFiles({
+        name: "broken.xml",
+        mimeType: "text/xml",
+        buffer: Buffer.from("<alto>not closed"),
+    });
+    await page.getByRole("textbox", { name: "Transcription Name" }).fill("Broken");
+    await page.getByRole("button", { name: "Upload" }).click();
+    await expect(page.getByText(/Error for field upload_file: Couldn't parse the given file/)).toBeVisible();
+
+    // the 400 and the error the page logs about it are expected
+    const expected = (error: string) => /status code 400|HTTP 400/.test(error);
+    pageProblems.errors.splice(0, pageProblems.errors.length, ...pageProblems.errors.filter((e) => !expected(e)));
 });

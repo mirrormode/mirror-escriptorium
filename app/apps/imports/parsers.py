@@ -562,11 +562,11 @@ class XMLParser(ParserDocument):
                     namespaces={"xsi": "http://www.w3.org/2001/XMLSchema-instance"},
                 )[0].split(" ")[-1]
             except (etree.XPathEvalError, IndexError) as e:
-                message = "Cannot Find Schema location %s, %s" % (e.args[0], OWN_RISK)
+                # a warning, not an error: the file is imported without
+                # being checked against its schema (see validate())
+                self.schema_location = None
                 if report:
-                    report.append(message)
-                else:
-                    raise ParseError(message)
+                    report.append("Cannot Find Schema location %s, %s" % (e.args[0], OWN_RISK))
         else:
             try:
                 self.root = etree.parse(self.file, safe_xml_parser()).getroot()
@@ -577,6 +577,9 @@ class XMLParser(ParserDocument):
         self.all_line_confidences = []
 
     def validate(self):
+        if self.schema_location is None:
+            # no schema to check against, reported in __init__
+            return
         if self.schema_location in self.ACCEPTED_SCHEMAS:
             try:
                 response = requests.get(self.schema_location)

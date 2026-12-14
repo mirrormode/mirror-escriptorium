@@ -15,9 +15,10 @@ async function pageOrder(page: Page, documentId: number) {
         .map((part: { original_filename: string }) => part.original_filename);
 }
 
-/** Tick the card of a page on the images page (its checkbox is drawn over, unlabelled). */
+/** Tick the card of a page on the images page (force: the checkbox is
+ * visually hidden, its label draws a round one over it). */
 async function select(page: Page, filename: string) {
-    await page.getByRole("listitem").filter({ hasText: filename }).getByRole("checkbox").check({ force: true });
+    await page.getByRole("checkbox", { name: new RegExp(`^Select .* - ${filename.replace(".", "\\.")}$`) }).check({ force: true });
 }
 
 test("reorder and delete pages", async ({ page }) => {
@@ -29,7 +30,6 @@ test("reorder and delete pages", async ({ page }) => {
     await expect(page.getByText(/^Element \d+ - /)).toHaveCount(3);
 
     // move the last page to the top
-    // the checkbox is hidden behind its label
     await page.getByText("Reorder", { exact: true }).click();
     await select(page, "c.png");
     await page.getByRole("button", { name: "Move to top" }).click();

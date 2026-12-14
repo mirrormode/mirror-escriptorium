@@ -32,20 +32,16 @@ test("start a training from the training page and cancel it", async ({ page }) =
     await expect(page.getByText("Training job successfully queued!")).toBeVisible();
     const model = async (): Promise<Model | undefined> =>
         (await api(page).all("/api/models/")).find((m: Model) => m.name === modelName);
-    // the models page lists a model once it has a file, which a training
-    // writes at the end of its first epoch
+    // the models page lists the training from its start, before its first
+    // epoch writes the model's file
     await expect
-        .poll(async () => {
-            const m = await model();
-            return Boolean(m?.training && m.file);
-        }, { timeout: 90_000, intervals: [1000] })
+        .poll(async () => (await model())?.training ?? false, { timeout: 90_000, intervals: [1000] })
         .toBe(true);
 
     try {
         // cancel it from the models page
         await page.goto("/models/");
-        // (an icon button: its title gives it no accessible name here)
-        await page.getByRole("row", { name: new RegExp(modelName) }).locator("button.cancel-training").click();
+        await page.getByRole("row", { name: new RegExp(modelName) }).getByRole("button", { name: "Cancel training" }).click();
         await expect.poll(async () => (await model())?.training).toBe(false);
     } finally {
         // a training left running would hold a worker for the other tests
@@ -84,7 +80,7 @@ test("upload a model, share it with a user, delete it", async ({ page, pageAs })
     // delete it from the models page
     page.on("dialog", (dialog) => dialog.accept());
     await page.goto("/models/");
-    await row.locator("button.btn-danger").click();
+    await row.getByRole("button", { name: "Delete model" }).click();
     await expect(row).toHaveCount(0);
     expect((await api(page).all("/api/models/")).some((m: Model) => m.name === modelName)).toBe(false);
 });

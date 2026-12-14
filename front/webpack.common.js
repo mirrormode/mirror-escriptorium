@@ -64,7 +64,9 @@ module.exports = {
 
     resolve: {
         alias: {
-            vue$: "vue/dist/vue",
+            // the full build (templates are compiled in the browser), its
+            // production version when webpack's mode sets NODE_ENV to production
+            vue$: "vue/dist/vue.common.js",
         },
     },
 };

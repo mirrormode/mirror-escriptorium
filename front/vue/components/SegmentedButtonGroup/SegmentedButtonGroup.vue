@@ -14,6 +14,7 @@
                 :value="option.value"
                 :name="name"
                 :checked="option.selected"
+                :aria-label="typeof option.label !== 'string' ? option.tooltip : undefined"
                 :disabled="disabled"
                 @change="() => onChangeSelection(option.value)"
             >

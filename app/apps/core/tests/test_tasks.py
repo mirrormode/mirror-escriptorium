@@ -7,7 +7,7 @@ from django.contrib.auth.models import Permission
 from django.urls import reverse
 
 from core.models import Document, OcrModel
-from core.tasks import align, detect_model_architecture, qualify_model
+from core.tasks import align, detect_model_architecture, qualify_model, train
 from core.tests.factory import CoreFactoryTestCase
 
 # DO NOT REMOVE THIS IMPORT, it will break a lot of tests
@@ -138,6 +138,23 @@ class TasksTestCase(CoreFactoryTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(model_segtrain.called)
         self.assertFalse(OcrModel.objects.exists())
+
+    @patch('core.tasks.send_event')
+    @patch('core.tasks.build_binary_dataset', side_effect=AssertionError('the training started'))
+    @patch('users.models.User.notify')
+    def test_train_on_too_few_lines_says_why(self, notify, build_dataset, send_event):
+        part = self.factory.make_part()
+        transcription = self.factory.make_transcription(document=part.document)
+        self.factory.make_content(part, amount=9, transcription=transcription)
+        model = OcrModel.objects.create(name='too-few-lines', owner=part.document.owner,
+                                        job=OcrModel.MODEL_JOB_RECOGNIZE, file_size=0)
+        train(transcription_pk=transcription.pk, model_pk=model.pk,
+              part_pks=[part.pk], user_pk=part.document.owner.pk)
+        self.assertFalse(build_dataset.called)
+        message = notify.call_args.args[0]
+        self.assertIn('at least 10 transcribed lines, it got 9', message)
+        model.refresh_from_db()
+        self.assertFalse(model.training)
 
     def test_align_task(self):
         """Unit tests for document alignment task"""

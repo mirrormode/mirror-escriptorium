@@ -26,11 +26,7 @@ export interface PageProblems {
 }
 
 /** Other hosts the app's pages load from, not reported. */
-const EXTERNAL_HOSTS_ALLOWED = [
-    // the homepage, credits and contributors pages use Google Fonts
-    "fonts.googleapis.com",
-    "fonts.gstatic.com",
-];
+const EXTERNAL_HOSTS_ALLOWED: string[] = [];
 
 /**
  * Collect JS errors, console errors and server errors of a page, and
@@ -57,6 +53,10 @@ export function watchPage(page: Page, problems: PageProblems = { errors: [] }): 
         const failedRequest = message.text().startsWith("Failed to load resource");
         if (message.type() === "error" && !failedRequest) {
             problems.errors.push(`console error: ${message.text()}`);
+        }
+        // the front is built for production (npm run production)
+        if (message.text().includes("running Vue in development mode")) {
+            problems.errors.push(`Vue in development mode: ${message.text()}`);
         }
     });
     page.on("response", (response) => {

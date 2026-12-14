@@ -61,8 +61,17 @@ test("edit the lines in the editor, undo and redo, reload", async ({ page }) => 
     await page.keyboard.press("Control+z");
     await expect.poll(lines).toBe(3);
 
+    // the tools have names, for screen readers
+    for (const mode of ["Lines mode (L)", "Masks mode (M)", "Regions mode (R)"]) {
+        await expect(page.getByRole("radio", { name: mode })).toBeAttached();
+    }
+    for (const tool of ["Line numbering (N)", "Add lines (A)", "Cut (C)"]) {
+        await expect(page.getByRole("checkbox", { name: tool })).toBeAttached();
+    }
+
     // draw a fourth line below the text: a click starts it, a click ends it
     await page.keyboard.press("a");
+    await expect(page.getByRole("checkbox", { name: "Add lines (A)" })).toBeChecked();
     const start = await onScreen(page, 150, 530);
     const end = await onScreen(page, 700, 530);
     await page.mouse.click(start.x, start.y);

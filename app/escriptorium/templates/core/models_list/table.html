@@ -32,7 +32,7 @@
       {% if model.script.name and script_filter != model.script.name %}
       <form class="d-inline" method="get" action="{% url 'user-models' %}">
         <input type="text" value="{{ model.script.name }}" name="script_filter" hidden/>
-        <button type="submit" class="btn btn-sm btn-link" title="{% trans "Filter by script" %}">
+        <button type="submit" class="btn btn-sm btn-link" title="{% trans "Filter by script" %}" aria-label="{% trans "Filter by script" %}">
           <i class="fas fa-search"></i>
         </button>
       </form>
@@ -51,7 +51,7 @@
       </span>
       <form method="POST" class="inline-form" action="{% url 'model-cancel-training' model.pk %}?next={{request.path}}">
         {% csrf_token %}
-        <button type="submit" class="cancel-training btn btn-sm btn-warning {% if not model.training %}hide{% endif %}" title="{% trans "Cancel training" %}"><i class="fas fa-ban"></i></button>
+        <button type="submit" class="cancel-training btn btn-sm btn-warning {% if not model.training %}hide{% endif %}" title="{% trans "Cancel training" %}" aria-label="{% trans "Cancel training" %}"><i class="fas fa-ban"></i></button>
       </form>
     </td>
     <td id="accuracy-{{model.pk}}" data-value="{{ model.training_accuracy }}" title="{% trans "Accuracy" %}">{% if model.accuracy_percent %}{{ model.accuracy_percent|floatformat:1 }}%{% else %}-{% endif %}</td>
@@ -68,7 +68,7 @@
     <td>
         {% if model.versions %}
         <span class="ml-auto" title="{% trans "Toggle versions" %}">
-            <button type="button" class="btn btn-sm btn-info" data-toggle="collapse" data-target=".versions-{{model.pk}}">
+            <button type="button" class="btn btn-sm btn-info" data-toggle="collapse" data-target=".versions-{{model.pk}}" aria-label="{% trans "Toggle versions" %}">
                 <i class="fas fa-list-ul"></i>
             </button>
         </span>
@@ -76,7 +76,7 @@
 
         {% if model.file %}
         <span title="{% trans "Download" %}">
-          <a href="{{ model.file.url }}" class="btn btn-sm btn-success" role="button">
+          <a href="{{ model.file.url }}" class="btn btn-sm btn-success" role="button" aria-label="{% trans "Download" %}">
             <i class="fas fa-file-download"></i>
           </a>
         </span>
@@ -84,7 +84,7 @@
 
         {% if model.owner == request.user and not model.public %}
         <span title="{% trans "Share model" %}">
-          <a href="{% url 'model-rights' model.pk %}" class="btn btn-sm btn-primary">
+          <a href="{% url 'model-rights' model.pk %}" class="btn btn-sm btn-primary" aria-label="{% trans "Share model" %}">
             <i class="fas fa-share"></i>
           </a>
         </span>
@@ -94,7 +94,7 @@
         {% if document.owner == request.user %}
         <form method="POST" class="inline-form" action="{% url 'model-unbind' model.pk document.pk %}?next={{request.path}}" title="{% trans "Unbind model from the document" %}">
           {% csrf_token %}
-          <button type="submit" class="btn btn-sm btn-warning">
+          <button type="submit" class="btn btn-sm btn-warning" aria-label="{% trans "Unbind model from the document" %}">
             <i class="fas fa-trash"></i>
           </button>
         </form>
@@ -103,7 +103,7 @@
         {% if model.owner == request.user and not model.training %}
         <form method="POST" class="inline-form" action="{% url 'model-delete' model.pk %}?next={{request.path}}" title="{% trans "Delete model" %}">
           {% csrf_token %}
-          <button type="submit" class="btn btn-sm btn-danger">
+          <button type="submit" class="btn btn-sm btn-danger" aria-label="{% trans "Delete model" %}">
             <i class="fas fa-trash"></i>
           </button>
         </form>
@@ -132,7 +132,7 @@
       {% endif %}
     </td>
     <td>
-      <a href="{{ version.file.url }}" class="btn btn-sm btn-primary" title="{% trans "Download" %}">
+      <a href="{{ version.file.url }}" class="btn btn-sm btn-primary" title="{% trans "Download" %}" aria-label="{% trans "Download" %}">
         <i class="fas fa-file-download"></i>
       </a>
     </td>

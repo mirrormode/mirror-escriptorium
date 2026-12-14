@@ -7,7 +7,7 @@ from bootstrap.forms import BootstrapFormMixin
 from django import forms
 from django.conf import settings
 from django.core.validators import FileExtensionValidator
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models import Q
 from django.forms.models import BaseInlineFormSet, inlineformset_factory
 from django.utils import timezone
@@ -229,10 +229,18 @@ class FindAndReplaceForm(BaseSearchForm):
         )
 
 
+def https_url_formfield(field, **kwargs):
+    # a URL typed without its scheme gets https://, Django 6's default
+    if isinstance(field, models.URLField):
+        kwargs['assume_scheme'] = 'https'
+    return field.formfield(**kwargs)
+
+
 class ProjectForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = Project
         fields = ['name', 'guidelines']
+        formfield_callback = https_url_formfield
 
 
 class DocumentForm(BootstrapFormMixin, forms.ModelForm):

@@ -21,6 +21,7 @@
                                     :open-menu="openDocumentMenu"
                                     :disabled="(loading && loading.document) || editModalOpen || deleteModalOpen"
                                     :items="documentMenuItems"
+                                    label="Document menu"
                                 />
                                 <EditDocumentModal
                                     v-if="editModalOpen"
