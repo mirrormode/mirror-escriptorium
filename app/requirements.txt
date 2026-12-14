@@ -1,7 +1,7 @@
 albumentations
 beautifulsoup4~=4.7.1
 bleach~=5.0.1
-celery~=5.3.6
+celery~=5.6.3
 channels~=4.3
 channels-redis~=4.3
 daphne~=4.2
@@ -21,8 +21,9 @@ drf-nested-routers~=0.91
 drf-spectacular[sidecar]~=0.29.0
 easy-thumbnails~=2.10
 elasticsearch~=7.17.0
-# kombu 5.7 requires redis-py>=6.1 for its Redis transport, and redis is pinned to 4.4.x below
-kombu~=5.6.2
+# kombu's Redis transport (the Celery broker) needs redis-py >= 6.4.
+# celery 5.7 needs click >= 8.3.1, and kraken 7.2 click < 8.3: celery stays on 5.6
+kombu~=5.7.0
 kraken~=7.2.0
 oitei~=1.1.1
 git+https://github.com/dasmiq/passim.git@v2.0.1#egg=passim
@@ -32,7 +33,7 @@ psycopg2-binary
 pyspark==4.1.1
 pyvips>=3.0,<4.0
 PyYAML
-redis>=4.6,<5
+redis~=6.4.0
 requests>=2.21
 sentry-sdk>=1.10
 uWSGI~=2.0.20
