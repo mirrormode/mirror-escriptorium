@@ -6,7 +6,8 @@ from users.tasks import async_email
 def send_email(subject_template, txt_template, html_template,
                recipients,
                context=None,
-               result_interface=None):
+               result_interface=None,
+               reply_to=None):
     """
     Higher level interface to send a multipart/alternative email with text/plain + text/html
 
@@ -24,4 +25,5 @@ def send_email(subject_template, txt_template, html_template,
     msg = txt_tmplt.render(context=context)
     html = html_tmplt.render(context=context)
 
-    async_email.delay(subject, msg, recipients, html=html, result_interface=result_interface)
+    async_email.delay(subject, msg, recipients, html=html, result_interface=result_interface,
+                      reply_to=reply_to)

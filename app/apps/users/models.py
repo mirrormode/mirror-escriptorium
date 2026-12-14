@@ -262,7 +262,8 @@ class Invitation(models.Model):
             'users/email/invitation_html.html',
             to,
             context=context,
-            result_interface=('users', 'Invitation', self.id))
+            result_interface=('users', 'Invitation', self.id),
+            reply_to=[self.sender.email] if self.sender.email else None)
 
     def email_sent(self):
         if self.workflow_state < self.STATE_SENT:
