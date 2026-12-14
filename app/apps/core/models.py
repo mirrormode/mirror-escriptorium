@@ -780,6 +780,15 @@ class Document(ExportModelOperationsMixin("Document"), CascadeUpdate, models.Mod
 
         return res
 
+    def delete(self, *args, **kwargs):
+        # Explicitly delete parts via QuerySet first. Django's Collector
+        # can misorder deletions when ordered_model mixins are involved,
+        # causing FK constraint violations (DocumentPart deleted before
+        # its child Block rows). QuerySet.delete() uses its own Collector
+        # with a fresh dependency graph, avoiding the stale ordering.
+        DocumentPart.objects.filter(document=self).delete()
+        return super().delete(*args, **kwargs)
+
     def get_effective_transcription_font(self, user=None):
         """
         Resolve the font used to render this document's transcription content,
