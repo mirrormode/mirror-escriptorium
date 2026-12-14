@@ -2607,7 +2607,6 @@ class AnnotationTestCase(CoreFactoryTestCase):
             self.assertEqual(resp.status_code, 201, resp.content)
 
 
-
 class LineTranscriptionContentCleanupTestCase(CoreFactoryTestCase):
     def test_cleanup_keeps_the_formatting_tags(self):
         from api.serializers import LineTranscriptionSerializer
