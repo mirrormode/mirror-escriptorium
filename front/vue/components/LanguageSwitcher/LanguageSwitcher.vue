@@ -5,33 +5,53 @@
         :triggers="['click']"
     >
         <button
-            :aria-label="'Switch language'"
+            :aria-label="label"
             class="escr-globalnav-icon escr-language-switcher-btn"
             type="button"
         >
             <LanguageIcon />
-            <span>{{ currentLang.toUpperCase() }}</span>
+            <span>{{ currentLanguage.toUpperCase() }}</span>
         </button>
         <template #popper>
-            <ul class="escr-vertical-menu">
-                <li v-for="lang in languages" :key="lang">
-                    <a href="#" @click.prevent="select(lang)">{{ languageName(lang) }}</a>
-                </li>
-            </ul>
+            <!-- a real form: the browser follows the redirect and shows errors -->
+            <form
+                method="post"
+                :action="setLanguageUrl"
+                @submit="setNext"
+            >
+                <input
+                    type="hidden"
+                    name="csrfmiddlewaretoken"
+                    :value="csrfToken"
+                >
+                <input
+                    type="hidden"
+                    name="next"
+                >
+                <ul class="escr-vertical-menu">
+                    <li
+                        v-for="lang in languages"
+                        :key="lang.code"
+                    >
+                        <button
+                            type="submit"
+                            name="language"
+                            :value="lang.code"
+                            :lang="lang.code"
+                            :class="{ preselected: lang.code === currentLanguage }"
+                        >
+                            <span>{{ lang.name }}</span>
+                        </button>
+                    </li>
+                </ul>
+            </form>
         </template>
     </VMenu>
 </template>
 
 <script>
-import Cookies from "js-cookie";
 import { Menu as VMenu } from "floating-vue";
 import LanguageIcon from "../Icons/LanguageIcon/LanguageIcon.vue";
-
-const LANGUAGE_NAMES = {
-    en: "English",
-    fr: "Français",
-    de: "Deutsch",
-};
 
 export default {
     name: "EscrLanguageSwitcher",
@@ -44,36 +64,27 @@ export default {
             type: String,
             required: true,
         },
+        /** Objects with the `code` and the local `name` of a language. */
         languages: {
             type: Array,
             required: true,
         },
-    },
-    data() {
-        return {
-            currentLang: document.documentElement.lang?.split("-")[0] || "en",
-        };
+        currentLanguage: {
+            type: String,
+            required: true,
+        },
+        label: {
+            type: String,
+            default: "Switch language",
+        },
+        csrfToken: {
+            type: String,
+            default: "",
+        },
     },
     methods: {
-        languageName(code) {
-            return LANGUAGE_NAMES[code] || code;
-        },
-        select(code) {
-            const body = new URLSearchParams({
-                language: code,
-                next: window.location.pathname + window.location.search,
-            });
-            fetch(this.setLanguageUrl, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/x-www-form-urlencoded",
-                    "X-CSRFToken": Cookies.get("csrftoken"),
-                },
-                body: body.toString(),
-                credentials: "same-origin",
-            }).finally(() => {
-                window.location.reload();
-            });
+        setNext(event) {
+            event.target.elements.next.value = window.location.pathname + window.location.search;
         },
     },
 };

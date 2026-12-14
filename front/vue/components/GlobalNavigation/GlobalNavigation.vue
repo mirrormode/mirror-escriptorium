@@ -216,10 +216,13 @@
                 <span>Sign in</span>
             </a>
             <LanguageSwitcher
-                v-if="languages && languages.length > 1"
+                v-if="setLanguageUrl && languages.length > 1"
                 class="escr-language-switcher"
                 :set-language-url="setLanguageUrl"
                 :languages="languages"
+                :current-language="currentLanguage"
+                :label="languageLabel"
+                :csrf-token="csrfToken"
             />
             <input
                 id="escr-lightdark-switcher"
@@ -279,18 +282,27 @@ export default {
             type: Boolean,
             required: true,
         },
-        /** For the logout form. */
+        /** For the logout and language forms. */
         csrfToken: {
             type: String,
             default: "",
         },
         setLanguageUrl: {
             type: String,
-            required: true,
+            default: "",
         },
+        /** Objects with the `code` and the local `name` of a language. */
         languages: {
             type: Array,
-            default: null,
+            default: () => [],
+        },
+        currentLanguage: {
+            type: String,
+            default: "en",
+        },
+        languageLabel: {
+            type: String,
+            default: "Switch language",
         },
     },
     data() {

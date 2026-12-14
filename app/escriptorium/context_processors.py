@@ -1,4 +1,7 @@
+import json
+
 from django.conf import settings
+from django.utils.translation import get_language_info
 
 
 def disable_search(request):
@@ -45,4 +48,12 @@ def models_version_retention(request):
 
 
 def esc_languages(request):
-    return {'ESC_LANGUAGES': getattr(settings, 'ESC_LANGUAGES', ['en'])}
+    languages = []
+    for code, name in settings.LANGUAGES:
+        try:
+            name = get_language_info(code)['name_local']
+        except KeyError:
+            name = str(name)
+        languages.append({'code': code, 'name': name})
+    return {'ESC_LANGUAGES': languages,
+            'ESC_LANGUAGES_JSON': json.dumps(languages)}
