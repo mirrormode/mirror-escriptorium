@@ -528,6 +528,9 @@ class CreateDocument(LoginRequiredMixin, SuccessMessageMixin, DocumentMixin, Cre
         return context
 
     def dispatch(self, request, *args, **kwargs):
+        # LoginRequiredMixin only checks in its own dispatch, after this query
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
         try:
             self.project = (Project.objects
                             .for_user_write(self.request.user)

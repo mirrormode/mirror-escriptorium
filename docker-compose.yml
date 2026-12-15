@@ -17,6 +17,9 @@ services:
   web:
     <<: *app
     command: uwsgi --ini /usr/src/app/uwsgi.ini
+    environment:
+      # only web migrates the database when it starts, not the workers
+      - DJANGO_MIGRATE_ON_START=true
     expose:
       - 8000
     healthcheck:

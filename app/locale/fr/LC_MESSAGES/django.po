@@ -16,7 +16,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eScriptorium 0.11.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-13 20:58+0200\n"
+"POT-Creation-Date: 2026-12-15 16:48+0000\n"
 "PO-Revision-Date: 2022-04-07 20:09+0000\n"
 "Last-Translator: Stefan Weil <sw@weilnetz.de>\n"
 "Language-Team: French <https://hosted.weblate.org/projects/escriptorium/web-"
@@ -114,11 +114,10 @@ msgid "The transcription on which to perform alignment."
 msgstr "La transcription sur laquelle effectuer l'alignement."
 
 #: apps/api/serializers.py apps/core/forms.py
-msgid ""
-"The reference text for alignment; must be a .txt file encoded in UTF-8."
+msgid "The reference text for alignment; must be a .txt file encoded in UTF-8."
 msgstr ""
-"Le texte de référence pour l'alignement ; doit être un fichier .txt encodé en "
-"UTF-8."
+"Le texte de référence pour l'alignement ; doit être un fichier .txt encodé "
+"en UTF-8."
 
 #: apps/api/serializers.py apps/core/forms.py
 msgid "Reuse a previously-uploaded reference text."
@@ -204,8 +203,8 @@ msgid ""
 "If checked, the aligner will attempt to reconstruct hyphenated words across "
 "line breaks."
 msgstr ""
-"Si cette option est cochée, l'aligneur tentera de reconstruire les "
-"mots coupés par des traits d'union sur plusieurs lignes."
+"Si cette option est cochée, l'aligneur tentera de reconstruire les mots "
+"coupés par des traits d'union sur plusieurs lignes."
 
 #: apps/api/serializers.py apps/core/forms.py
 msgid "Use full transcribed document"
@@ -304,6 +303,10 @@ msgid "Canceled."
 msgstr "Supprimé."
 
 #: apps/api/views.py
+msgid "You are not allowed to train models."
+msgstr "Vous n'êtes pas autorisé à entraîner des modèles."
+
+#: apps/api/views.py
 msgid "'lines' is mandatory."
 msgstr "'lines' est obligatoire."
 
@@ -314,6 +317,13 @@ msgstr "Aucune des lignes demandées n'a été trouvée."
 #: apps/api/views.py
 msgid "Some lines could not be found in this part."
 msgstr "Certaines lignes n'ont pas pu être trouvées dans cette partie."
+
+#: apps/core/admin.py
+#, python-format
+msgid "Granted %(perms)d default permission(s) to %(users)d active user(s)."
+msgstr ""
+"%(perms)d permission(s) par défaut accordée(s) à %(users)d utilisateur(s) "
+"actif(s)."
 
 #: apps/core/forms.py
 msgid "All projects"
@@ -451,16 +461,124 @@ msgid "Top to bottom"
 msgstr "Haut en bas"
 
 #: apps/core/models.py
-msgid "Font file in ttf, otf, woff or woff2 format."
-msgstr "Fichier de police au format ttf, otf, woff ou woff2."
+msgid "baseline"
+msgstr "ligne de base"
 
 #: apps/core/models.py
-msgid ""
-"Size adjustment factor (1.0 = 100%) to normalize the visual size of this "
-"font."
+msgid "middle"
+msgstr "milieu"
+
+#: apps/core/models.py
+msgid "top"
+msgstr "haut"
+
+#: apps/core/models.py
+msgid "bottom"
+msgstr "bas"
+
+#: apps/core/models.py
+msgid "text top"
+msgstr "haut du texte"
+
+#: apps/core/models.py
+msgid "text bottom"
+msgstr "bas du texte"
+
+#: apps/core/models.py
+msgid "subscript"
+msgstr "indice"
+
+#: apps/core/models.py
+msgid "superscript"
+msgstr "exposant"
+
+#: apps/core/models.py
+msgid "ttf, otf, woff or woff2"
+msgstr "ttf, otf, woff ou woff2"
+
+#: apps/core/models.py
+msgid "size"
+msgstr "taille"
+
+#: apps/core/models.py
+msgid "scale factor, 1.0 keeps the font as it is"
+msgstr "facteur d'échelle, 1.0 laisse la police telle quelle"
+
+#: apps/core/models.py
+msgid "ascent"
+msgstr "ascendante"
+
+#: apps/core/models.py
+msgid "room above the baseline, raise it when tall glyphs get cut"
 msgstr ""
-"Facteur d'ajustement de la taille (1,0 = 100 %) pour normaliser la "
-"taille visuelle de cette police."
+"espace au-dessus de la ligne de base, à augmenter quand les glyphes hauts "
+"sont coupés"
+
+#: apps/core/models.py
+msgid "descent"
+msgstr "descendante"
+
+#: apps/core/models.py
+msgid "room below the baseline, raise it when low glyphs get cut"
+msgstr ""
+"espace au-dessous de la ligne de base, à augmenter quand les glyphes bas "
+"sont coupés"
+
+#: apps/core/models.py
+msgid "line height"
+msgstr "hauteur de ligne"
+
+#: apps/core/models.py
+msgid "in em, empty keeps the default"
+msgstr "en em, vide conserve la valeur par défaut"
+
+#: apps/core/models.py
+msgid "height"
+msgstr "hauteur"
+
+#: apps/core/models.py
+msgid "in em, empty uses 1.1"
+msgstr "en em, vide utilise 1.1"
+
+#: apps/core/models.py
+msgid "top padding"
+msgstr "marge intérieure haute"
+
+#: apps/core/models.py
+msgid "in em, moves the text down"
+msgstr "en em, déplace le texte vers le bas"
+
+#: apps/core/models.py
+msgid "bottom padding"
+msgstr "marge intérieure basse"
+
+#: apps/core/models.py
+msgid "in em, moves the text up"
+msgstr "en em, déplace le texte vers le haut"
+
+#: apps/core/models.py
+msgid "top margin"
+msgstr "marge extérieure haute"
+
+#: apps/core/models.py
+msgid "in em, moves the box down"
+msgstr "en em, déplace la boîte vers le bas"
+
+#: apps/core/models.py
+msgid "bottom margin"
+msgstr "marge extérieure basse"
+
+#: apps/core/models.py
+msgid "in em, can be negative to take back the top padding"
+msgstr "en em, peut être négative pour compenser la marge intérieure haute"
+
+#: apps/core/models.py
+msgid "vertical align"
+msgstr "alignement vertical"
+
+#: apps/core/models.py
+msgid "empty keeps the default"
+msgstr "vide conserve la valeur par défaut"
 
 #: apps/core/models.py
 msgid ""
@@ -552,8 +670,8 @@ msgid ""
 "Font used to render this document's transcription content, overriding the "
 "project and user fonts."
 msgstr ""
-"Police utilisée pour afficher le contenu de transcription de ce document, "
-"en remplaçant les polices du projet et de l'utilisateur."
+"Police utilisée pour afficher le contenu de transcription de ce document, en "
+"remplaçant les polices du projet et de l'utilisateur."
 
 #: apps/core/models.py
 msgid "Couldn't find the alignment task."
@@ -625,13 +743,15 @@ msgstr "Segmenter"
 msgid "Recognize"
 msgstr "Reconnaître"
 
-#: apps/core/models.py
-msgid "Couldn't find the training task."
-msgstr "Impossible de trouver la tâche d'entraînement."
-
 #: apps/core/tasks.py
-msgid "D-FINE model fine-tuning is not supported at the moment."
-msgstr "L'affinage de modèle D-FINE n'est pas pris en charge pour le moment."
+#, python-format
+msgid ""
+"Training needs at least %(minimum)d transcribed lines, it got %(count)d: a "
+"tenth of them are kept to evaluate the model."
+msgstr ""
+"L'entraînement nécessite au moins %(minimum)d lignes transcrites, il en a "
+"reçu %(count)d : un dixième d'entre elles est réservé à l'évaluation du "
+"modèle."
 
 #: apps/core/tasks.py
 msgid "Training didn't get better results than base model!"
@@ -695,6 +815,20 @@ msgstr "Remplacements appliqués avec quelques erreurs"
 #: apps/core/tasks.py
 msgid "Replacements applied!"
 msgstr "Remplacements appliqués !"
+
+#: apps/core/validators.py
+msgid ""
+"The reference text is not encoded in UTF-8. Please convert the file to UTF-8 "
+"and upload it again."
+msgstr ""
+"Le texte de référence n'est pas encodé en UTF-8. Veuillez convertir le fichier "
+"en UTF-8 et le téléverser à nouveau."
+
+#: apps/core/validators.py
+msgid "The file of this reference text is missing. Please upload it again."
+msgstr ""
+"Le fichier de ce texte de référence est manquant. Veuillez le téléverser à "
+"nouveau."
 
 #: apps/core/views.py
 msgid "Project created successfully!"
@@ -788,7 +922,9 @@ msgstr ""
 
 #: apps/imports/fetch.py
 msgid "Importing from a private or local network address is not allowed."
-msgstr "L'importation à partir d'une adresse réseau privée ou locale n'est pas autorisée."
+msgstr ""
+"L'importation à partir d'une adresse réseau privée ou locale n'est pas "
+"autorisée."
 
 #: apps/imports/fetch.py
 msgid "Too many redirects while fetching the document."
@@ -879,13 +1015,73 @@ msgstr ""
 "reconnaissance automatique et sont invalidées par l'édition manuelle."
 
 #: apps/imports/forms.py
+msgid "Include metadata"
+msgstr "Inclure les métadonnées"
+
+#: apps/imports/forms.py
+msgid "Includes document metadata and part metadata."
+msgstr "Inclut les métadonnées du document et des pages."
+
+#: apps/imports/forms.py
+msgid "Include OCR models"
+msgstr "Inclure les modèles OCR"
+
+#: apps/imports/forms.py
+msgid "Includes the OCR models used to produce the transcriptions."
+msgstr "Inclut les modèles OCR utilisés pour produire les transcriptions."
+
+#: apps/imports/forms.py
+msgid "Include all transcriptions"
+msgstr "Inclure toutes les transcriptions"
+
+#: apps/imports/forms.py
+msgid "Includes all transcriptions of the document, not only the one selected."
+msgstr ""
+"Inclut toutes les transcriptions du document, pas seulement celle "
+"sélectionnée."
+
+#: apps/imports/forms.py
+msgid "Include annotations"
+msgstr "Inclure les annotations"
+
+#: apps/imports/forms.py
+msgid "Includes image and text annotations."
+msgstr "Inclut les annotations d'image et de texte."
+
+#: apps/imports/forms.py
+msgid "Anonymize users"
+msgstr "Anonymiser les utilisateurs"
+
+#: apps/imports/forms.py
+msgid "Replaces user identifiers in the export with opaque tokens."
+msgstr ""
+"Remplace les identifiants d'utilisateur dans l'export par des jetons opaques."
+
+#: apps/imports/forms.py
+msgid "Archive format"
+msgstr "Format d'archive"
+
+#: apps/imports/forms.py
+msgid ""
+"Container format for the downloaded archive. Only applies to the JSON "
+"exporter."
+msgstr ""
+"Format de conteneur de l'archive téléchargée. Ne s'applique qu'à l'export "
+"JSON."
+
+#: apps/imports/forms.py
+#, python-format
+msgid "Download Archive %(document_name)s"
+msgstr "Télécharger l'archive %(document_name)s"
+
+#: apps/imports/forms.py
 #, python-format
 msgid "Export %(document_name)s"
 msgstr "Exporter %(document_name)s"
 
 #: apps/imports/forms.py
-msgid "A file containing a document ontology in JSON format"
-msgstr "Un fichier contenant une ontologie de document au format JSON"
+msgid "A file containing a document ontology in JSON or YAML format"
+msgstr "Un fichier contenant une ontologie de document au format JSON ou YAML"
 
 #: apps/imports/parsers.py
 msgid "Invalid PDF file."
@@ -919,7 +1115,6 @@ msgid "METS Import"
 msgstr "Importation METS"
 
 #: apps/imports/parsers.py
-#, python-brace-format
 msgid "No match found for file {} with filename \"{}\"."
 msgstr ""
 "Aucune correspondance trouvée pour le fichier {} avec le nom de fichier \"{}"
@@ -1017,11 +1212,11 @@ msgstr "Exportation terminée !"
 msgid "Download"
 msgstr "Télécharger"
 
-#: apps/reporting/models.py
+#: apps/reporting/models.py escriptorium/templates/instance_status.html
 msgid "Queued"
 msgstr "En file d'attente"
 
-#: apps/reporting/models.py
+#: apps/reporting/models.py escriptorium/templates/instance_status.html
 msgid "Running"
 msgstr "En cours"
 
@@ -1149,8 +1344,8 @@ msgid ""
 "Font used to render transcription content in the editor, unless overridden "
 "at the document or project level."
 msgstr ""
-"Police utilisée pour afficher le contenu de transcription dans "
-"l'éditeur, sauf si elle est remplacée au niveau du document ou du projet."
+"Police utilisée pour afficher le contenu de transcription dans l'éditeur, "
+"sauf si elle est remplacée au niveau du document ou du projet."
 
 #: apps/users/models.py
 msgid "Error"
@@ -1401,19 +1596,6 @@ msgstr ""
 "de la documentation, l'organisation de sessions de formation, la création de "
 "plugins et d'autres outils…"
 
-#: contributors_example/instance_contact.html escriptorium/templates/base.html
-#: escriptorium/templates/users/contactus.html
-msgid "Contact"
-msgstr "Contact"
-
-#: contributors_example/instance_contact.html
-msgid "Request an account"
-msgstr "Demander un compte"
-
-#: contributors_example/instance_contact.html
-msgid "Report an issue"
-msgstr "Signaler un problème"
-
 #: contributors_example/service_hosting.html
 msgid "Service hosted and maintained by"
 msgstr "Service hébergé et maintenu par"
@@ -1442,6 +1624,20 @@ msgstr "Vous n'avez pas la permission de consulter ou de modifier ce document."
 msgid "Page not found."
 msgstr "Page introuvable."
 
+#: escriptorium/templates/admin/core/instancesettings/change_form.html
+msgid ""
+"Grant the selected default permissions to every active user? This cannot be "
+"undone automatically."
+msgstr ""
+"Accorder les permissions par défaut sélectionnées à tous les utilisateurs "
+"actifs ? Cette action ne peut pas être annulée automatiquement."
+
+#: escriptorium/templates/admin/core/instancesettings/change_form.html
+msgid "Save and apply default permissions to all existing users"
+msgstr ""
+"Enregistrer et appliquer les permissions par défaut à tous les utilisateurs "
+"existants"
+
 #: escriptorium/templates/admin/users/invitation/bulk_invite.html
 #: escriptorium/templates/users/invitation_form.html
 msgid "OR"
@@ -1460,12 +1656,18 @@ msgstr "Ajouter une invitation"
 msgid "About"
 msgstr "À propos"
 
+#: escriptorium/templates/base.html escriptorium/templates/users/contactus.html
+#: homepage_example/instance_contact.html
+msgid "Contact"
+msgstr "Contact"
+
 #: escriptorium/templates/base.html
 msgid "Search in all your projects"
 msgstr "Rechercher dans tous vos projets"
 
 #: escriptorium/templates/base.html
 #: escriptorium/templates/core/search/search.html
+#: escriptorium/templates/reporting/quotas_leaderboard.html
 msgid "Search"
 msgstr "Rechercher"
 
@@ -1505,9 +1707,17 @@ msgid "Tasks monitoring"
 msgstr "Suivi des tâches"
 
 #: escriptorium/templates/base.html
+msgid "Downloads"
+msgstr "Téléchargements"
+
+#: escriptorium/templates/base.html
 #: escriptorium/templates/reporting/quotas_leaderboard.html
 msgid "Leaderboard"
 msgstr "Classement"
+
+#: escriptorium/templates/base.html escriptorium/templates/instance_status.html
+msgid "Instance status"
+msgstr "État de l'instance"
 
 #: escriptorium/templates/base.html
 msgid "Site administration"
@@ -2400,7 +2610,7 @@ msgid "Share with"
 msgstr "Partager avec"
 
 #: escriptorium/templates/core/share/share_base.html
-#: escriptorium/templates/users/profile.html
+#: escriptorium/templates/users/profile_group_list.html
 msgid "Teams"
 msgstr "Équipes"
 
@@ -2647,9 +2857,9 @@ msgstr ""
 "rectangulaire, clic gauche à nouveau pour la terminer.\n"
 "   <br/>les lignes dessinées à l'intérieur d'une région y seront "
 "automatiquement liées.\n"
-"    <br/>Lorsque la qualité de la segmentation est bonne, vous "
-"pouvez demander au système de calculer les masques <i class=\"text-success "
-"fas fa-thumbs-up\"></i>,\n"
+"    <br/>Lorsque la qualité de la segmentation est bonne, vous pouvez "
+"demander au système de calculer les masques <i class=\"text-success fas fa-"
+"thumbs-up\"></i>,\n"
 "    <br/>une fois qu'une page possède déjà des masques, les nouvelles lignes "
 "en recevront automatiquement un et la mise à jour d'une ligne recalculera "
 "également son masque.\n"
@@ -2689,17 +2899,17 @@ msgstr ""
 "    <b>Maj+clic</b> permet d'ajouter ou de retirer une ligne de la "
 "<u>sélection</u>,\n"
 "    <br/>cliquer sur un espace vide efface la sélection,\n"
-"    <br/><b>maj et glisser</b> crée un outil de sélection en <u>lasso</u> qui "
-"permet de sélectionner les points de contrôle (ils apparaissent alors en "
+"    <br/><b>maj et glisser</b> crée un outil de sélection en <u>lasso</u> "
+"qui permet de sélectionner les points de contrôle (ils apparaissent alors en "
 "noir).\n"
 "    <br/><b>Note :</b> Si des lignes sont déjà sélectionnées, le lasso ne "
 "sélectionnera que les points de ces lignes.\n"
-"   <br/><b>Ctrl+glisser</b> permet de déplacer tous les points de "
-"contrôle sélectionnés à la fois (ou les lignes sélectionnées si aucun point "
-"de contrôle n'est sélectionné).\n"
+"   <br/><b>Ctrl+glisser</b> permet de déplacer tous les points de contrôle "
+"sélectionnés à la fois (ou les lignes sélectionnées si aucun point de "
+"contrôle n'est sélectionné).\n"
 "\n"
-"    <br/>Le bouton corbeille rouge <i class=\"text-danger fas fa-trash\"></i> "
-"<b>supprime</b> toutes les <b>lignes/régions</b> sélectionnées,\n"
+"    <br/>Le bouton corbeille rouge <i class=\"text-danger fas fa-trash\"></"
+"i> <b>supprime</b> toutes les <b>lignes/régions</b> sélectionnées,\n"
 "    <br/>Le bouton corbeille jaune <i class=\"text-warning fas fa-trash\"></"
 "i> ne <b>supprime</b> que les <b>points</b> de contrôle sélectionnés.\n"
 "</p>\n"
@@ -2816,6 +3026,165 @@ msgstr "Suivant"
 #: escriptorium/templates/includes/pagination.html
 msgid "Last page"
 msgstr "Dernière page"
+
+#: escriptorium/templates/instance_status.html
+msgid "collected at"
+msgstr "collecté à"
+
+#: escriptorium/templates/instance_status.html
+msgid "refreshed every 30 s"
+msgstr "actualisé toutes les 30 s"
+
+#: escriptorium/templates/instance_status.html
+msgid "Backing services"
+msgstr "Services sous-jacents"
+
+#: escriptorium/templates/instance_status.html
+msgid "pending"
+msgstr "en attente"
+
+#: escriptorium/templates/instance_status.html
+msgid "none pending"
+msgstr "aucune en attente"
+
+#: escriptorium/templates/instance_status.html
+msgid "Users and load"
+msgstr "Utilisateurs et charge"
+
+#: escriptorium/templates/instance_status.html
+msgid "Active users"
+msgstr "Utilisateurs actifs"
+
+#: escriptorium/templates/instance_status.html
+msgid "Open pages"
+msgstr "Pages ouvertes"
+
+#: escriptorium/templates/instance_status.html
+#, python-format
+msgid "%(users)s user"
+msgid_plural "%(users)s users"
+msgstr[0] "%(users)s utilisateur"
+msgstr[1] "%(users)s utilisateurs"
+
+#: escriptorium/templates/instance_status.html
+msgid "Logins, last 24 h"
+msgstr "Connexions, dernières 24 h"
+
+#: escriptorium/templates/instance_status.html
+msgid "New accounts, last 7 days"
+msgstr "Nouveaux comptes, 7 derniers jours"
+
+#: escriptorium/templates/instance_status.html
+msgid "Task queues and workers"
+msgstr "Files d'attente de tâches et workers"
+
+#: escriptorium/templates/instance_status.html
+msgid "Queue"
+msgstr "File d'attente"
+
+#: escriptorium/templates/instance_status.html
+msgid "Waiting"
+msgstr "En attente"
+
+#: escriptorium/templates/instance_status.html
+msgid "Workers"
+msgstr "Workers"
+
+#: escriptorium/templates/instance_status.html
+msgid "Worker"
+msgstr "Worker"
+
+#: escriptorium/templates/instance_status.html
+msgid "Queues"
+msgstr "Files d'attente"
+
+#: escriptorium/templates/instance_status.html
+msgid "No worker answered."
+msgstr "Aucun worker n'a répondu."
+
+#: escriptorium/templates/instance_status.html
+msgid "Storage"
+msgstr "Stockage"
+
+#: escriptorium/templates/instance_status.html
+msgid "Media storage"
+msgstr "Stockage des médias"
+
+#: escriptorium/templates/instance_status.html
+msgid "free of"
+msgstr "libres sur"
+
+#: escriptorium/templates/instance_status.html
+msgid "Database"
+msgstr "Base de données"
+
+#: escriptorium/templates/instance_status.html
+msgid "Tasks"
+msgstr "Tâches"
+
+#: escriptorium/templates/instance_status.html
+msgid "queued"
+msgstr "en file d'attente"
+
+#: escriptorium/templates/instance_status.html
+msgid "running"
+msgstr "en cours"
+
+#: escriptorium/templates/instance_status.html
+msgid "last hour"
+msgstr "dernière heure"
+
+#: escriptorium/templates/instance_status.html
+msgid "finished"
+msgstr "terminé"
+
+#: escriptorium/templates/instance_status.html
+msgid "crashed"
+msgstr "échoué"
+
+#: escriptorium/templates/instance_status.html
+msgid "canceled"
+msgstr "annulé"
+
+#: escriptorium/templates/instance_status.html
+msgid "crash rate"
+msgstr "taux d'échec"
+
+#: escriptorium/templates/instance_status.html
+msgid "last 24 h"
+msgstr "dernières 24 h"
+
+#: escriptorium/templates/instance_status.html
+msgid ""
+"Queued or running reports older than the window, probably left behind by a "
+"worker that stopped"
+msgstr ""
+"Rapports en file d'attente ou en cours plus anciens que la fenêtre, "
+"probablement laissés par un worker qui s'est arrêté"
+
+#: escriptorium/templates/instance_status.html
+msgid "stale reports"
+msgstr "rapports périmés"
+
+#: escriptorium/templates/instance_status.html
+msgid "Task"
+msgstr "Tâche"
+
+#: escriptorium/templates/instance_status.html
+msgid "Oldest queued"
+msgstr "Plus ancienne en file d'attente"
+
+#: escriptorium/templates/instance_status.html
+msgid "Longest running"
+msgstr "Plus longue en cours"
+
+#: escriptorium/templates/instance_status.html
+msgid "Last crashes (24 h)"
+msgstr "Derniers échecs (24 h)"
+
+#: escriptorium/templates/instance_status.html
+msgid "Same data as JSON:"
+msgstr "Les mêmes données en JSON :"
 
 #: escriptorium/templates/registration/login.html
 msgid "Please Sign In"
@@ -3043,6 +3412,10 @@ msgstr ""
 "Le vocabulaire est la liste de tous les caractères actuellement utilisés "
 "dans la transcription du document avec leur fréquence."
 
+#: escriptorium/templates/reporting/downloads.html
+msgid "My Exports"
+msgstr "Mes exports"
+
 #: escriptorium/templates/reporting/project_reports.html
 msgid "Project reports"
 msgstr "Rapports de projet"
@@ -3156,6 +3529,25 @@ msgstr[0] "Documents partagés avec 1 groupe"
 msgstr[1] "Documents partagés avec %(n)s groupes"
 
 #: escriptorium/templates/reporting/quotas_leaderboard.html
+msgid "Username, email, name or user ID"
+msgstr "Nom d'utilisateur, e-mail, nom ou identifiant d'utilisateur"
+
+#: escriptorium/templates/reporting/quotas_leaderboard.html
+msgid "Search users"
+msgstr "Rechercher des utilisateurs"
+
+#: escriptorium/templates/reporting/quotas_leaderboard.html
+msgid "Clear"
+msgstr "Effacer"
+
+#: escriptorium/templates/reporting/quotas_leaderboard.html
+#, python-format
+msgid "%(counter)s user"
+msgid_plural "%(counter)s users"
+msgstr[0] "%(counter)s utilisateur"
+msgstr[1] "%(counter)s utilisateurs"
+
+#: escriptorium/templates/reporting/quotas_leaderboard.html
 msgid "Total"
 msgstr "Total"
 
@@ -3175,6 +3567,10 @@ msgstr "Identifiant utilisateur"
 #: escriptorium/templates/reporting/taskreport_list.html
 msgid "Disk usage"
 msgstr "Utilisation du disque"
+
+#: escriptorium/templates/reporting/quotas_leaderboard.html
+msgid "Sort by last week"
+msgstr "Trier par semaine dernière"
 
 #: escriptorium/templates/reporting/quotas_leaderboard.html
 #: escriptorium/templates/reporting/taskreport_detail.html
@@ -3200,6 +3596,10 @@ msgstr "Durée d'exécution"
 msgid "All time"
 msgstr "Tout le temps"
 
+#: escriptorium/templates/reporting/quotas_leaderboard.html
+msgid "No user matches this search."
+msgstr "Aucun utilisateur ne correspond à cette recherche."
+
 #: escriptorium/templates/reporting/taskreport_detail.html
 msgid "Status:"
 msgstr "État :"
@@ -3217,8 +3617,8 @@ msgid "Ended at:"
 msgstr "Terminé à :"
 
 #: escriptorium/templates/reporting/taskreport_list.html
-msgid "Task Usage"
-msgstr "Utilisation des tâches"
+msgid "My Tasks"
+msgstr "Mes tâches"
 
 #: escriptorium/templates/reporting/taskreport_list.html
 msgid "Calculated from your images and models"
@@ -3319,8 +3719,8 @@ msgid "Sincerely, the eScriptorium team."
 msgstr "Cordialement, l'équipe eScriptorium."
 
 #: escriptorium/templates/users/group_detail_invite.html
-msgid "Back to profile"
-msgstr "Retour au profil"
+msgid "Back to teams"
+msgstr "Retour aux équipes"
 
 #: escriptorium/templates/users/group_detail_invite.html
 msgid "Team:"
@@ -3514,3 +3914,11 @@ msgstr "Vous n'avez pas encore envoyé d'invitations."
 #: homepage_example/additional_footer.html
 msgid "Powered by"
 msgstr "Propulsé par"
+
+#: homepage_example/instance_contact.html
+msgid "Request an account"
+msgstr "Demander un compte"
+
+#: homepage_example/instance_contact.html
+msgid "Report an issue"
+msgstr "Signaler un problème"

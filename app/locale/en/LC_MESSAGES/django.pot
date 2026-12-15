@@ -13,7 +13,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eScriptorium 0.9.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2023-06-08 19:21+0000\n"
+"POT-Creation-Date: 2026-12-15 16:48+0000\n"
 "PO-Revision-Date: 2022-04-02 06:09+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: English <https://hosted.weblate.org/projects/escriptorium/>\n"
@@ -26,17 +26,6 @@ msgstr ""
 
 #: apps/api/serializers.py
 msgid "PDF is not a valid image, please use the dedicated Import function."
-msgstr ""
-
-#: apps/core/validators.py
-msgid ""
-"The reference text is not encoded in UTF-8. Please convert the file to UTF-8 "
-"and upload it again."
-msgstr ""
-
-#: apps/core/validators.py
-msgid ""
-"The file of this reference text is missing. Please upload it again."
 msgstr ""
 
 #: apps/api/serializers.py apps/core/forms.py apps/imports/forms.py
@@ -91,28 +80,196 @@ msgid ""
 msgstr ""
 
 #: apps/api/serializers.py
+msgid "Upload local file"
+msgstr ""
+
+#: apps/api/serializers.py
+msgid "download file from url"
+msgstr ""
+
+#: apps/api/serializers.py apps/imports/forms.py
+#, python-format
+msgid "Import in %(document_name)s"
+msgstr ""
+
+#: apps/api/serializers.py
 msgid ""
 "Either use model_name to create a new model, or add a model pk to retrain an "
 "existing one."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "The transcription on which to perform alignment."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "The reference text for alignment; must be a .txt file encoded in UTF-8."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "Reuse a previously-uploaded reference text."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "N-gram"
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid ""
+"Length (2–25) of token sequences to compare; 25 should work well for at "
+"least moderately clean OCR. For very poor OCR, lower to 3 or 4."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "Max offset"
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid ""
+"Enables max-offset and disables beam search. Maximum number of characters "
+"(20–80) difference between the aligned witness text and the original "
+"transcription."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "Beam size"
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid ""
+"Enables beam search; if this and max offset are left unset, beam search will "
+"be on and beam size set to 20. Higher beam size (1-100) will result in "
+"slower computation but more accurate results."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "Gap"
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid ""
+"The distance between matching unique n-grams; 600 should work well for clean "
+"OCR or texts where passages align to different portions of the witness text. "
+"To force end-to-end alignment of two documents, increase to 1,000,000."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "Merge aligned text with existing transcription"
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid ""
+"If checked, the aligner will reuse the text of the original transcription "
+"when alignment could not be performed; if unchecked, those lines will be "
+"blank."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "Add hyphens"
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid ""
+"If checked, the aligner will attempt to reconstruct hyphenated words across "
+"line breaks."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "Use full transcribed document"
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid ""
+"If checked, the aligner will use all transcribed pages of the document to "
+"find matches. If unchecked, it will compare each page to the text separately."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "Line length match threshold"
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid ""
+"Minimum proportion (0.0–1.0) of aligned line length to original "
+"transcription, below which matches are ignored. At 0.0, all matches are "
+"accepted."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "Region types to include in the alignment."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "Layer name"
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid ""
+"Name for the new transcription layer produced by this alignment. If you "
+"reuse an existing layer name, the layer will be overwritten; use caution."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "You must supply a textual witness (reference text)."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "You may only supply one witness text (file upload or existing text)."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid ""
+"Alignment layer name cannot be the same as the transcription you are trying "
+"to align."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "Max offset and beam size cannot both be non-zero."
+msgstr ""
+
+#: apps/api/serializers.py
+#, python-format
+msgid "Invalid document_part: %(pk)s."
+msgstr ""
+
+#: apps/api/serializers.py
+#, python-format
+msgid "Invalid transcription_layer: %(pk)s."
+msgstr ""
+
+#: apps/api/serializers.py
+msgid ""
+"Either use model_name to create a new model, or provide a base model pk to "
+"retrain."
+msgstr ""
+
+#: apps/api/serializers.py apps/core/forms.py
+msgid "You can't overwrite the existing file of a model you don't own."
 msgstr ""
 
 #: apps/api/views.py apps/core/models.py
 msgid "Canceled."
 msgstr ""
 
-#: apps/core/forms.py
-#, python-brace-format
-msgid ""
-"You requested to search text in a {self.obj_name} you don't have access to."
+#: apps/api/views.py
+msgid "You are not allowed to train models."
 msgstr ""
 
-#: apps/core/forms.py
-#, python-brace-format
-msgid "You requested to search text in a {self.obj_name} that doesn't exist."
+#: apps/api/views.py
+msgid "'lines' is mandatory."
 msgstr ""
 
-#: apps/core/forms.py
-msgid "Text to search in all of your projects"
+#: apps/api/views.py
+msgid "None of the requested lines were found."
+msgstr ""
+
+#: apps/api/views.py
+msgid "Some lines could not be found in this part."
+msgstr ""
+
+#: apps/core/admin.py
+#, python-format
+msgid "Granted %(perms)d default permission(s) to %(users)d active user(s)."
 msgstr ""
 
 #: apps/core/forms.py
@@ -121,7 +278,30 @@ msgstr ""
 
 #: apps/core/forms.py
 msgid ""
-", surround one or more terms with quotation marks to deactivate fuzziness"
+"Text to search in all of your projects, surround one or more terms with "
+"quotation marks to deactivate fuzziness"
+msgstr ""
+
+#: apps/core/forms.py
+msgid "Word by word"
+msgstr ""
+
+#: apps/core/forms.py
+msgid "Regular expression"
+msgstr ""
+
+#: apps/core/forms.py
+msgid "Text to replace"
+msgstr ""
+
+#: apps/core/forms.py
+msgid "Text to find"
+msgstr ""
+
+#: apps/core/forms.py
+msgid ""
+"You cannot find and replace text across multiple projects at once, please "
+"pick a single project before submitting your request."
 msgstr ""
 
 #: apps/core/forms.py escriptorium/templates/core/models_list/rights/main.html
@@ -151,25 +331,6 @@ msgid "eScriptorium is not compatible with bounding box models."
 msgstr ""
 
 #: apps/core/forms.py
-msgid ""
-"Increase it for low contrast documents, if the letters are not visible "
-"enough."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "Uploaded image with more than one selected image."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "Uploaded image should be black and white."
-msgstr ""
-
-#: apps/core/forms.py
-#, python-brace-format
-msgid "Uploaded image should be the same size as original image {size}."
-msgstr ""
-
-#: apps/core/forms.py
 msgid "Model"
 msgstr ""
 
@@ -184,126 +345,6 @@ msgid "-- New --"
 msgstr ""
 
 #: apps/core/forms.py
-msgid "The transcription on which to perform alignment."
-msgstr ""
-
-#: apps/core/forms.py
-msgid ""
-"The reference text for alignment; must be a .txt file encoded in UTF-8."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "Reuse a previously-uploaded reference text."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "N-gram"
-msgstr ""
-
-#: apps/core/forms.py
-msgid ""
-"Length (2–25) of token sequences to compare; 25 should work well for at "
-"least moderately clean OCR. For very poor OCR, lower to 3 or 4."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "Max offset"
-msgstr ""
-
-#: apps/core/forms.py
-msgid ""
-"Enables max-offset and disables beam search. Maximum number of characters "
-"(20–80) difference between the aligned witness text and the original "
-"transcription."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "Beam size"
-msgstr ""
-
-#: apps/core/forms.py
-msgid ""
-"Enables beam search; if this and max offset are left unset, beam search will "
-"be on and beam size set to 20. Higher beam size (1-100) will result in "
-"slower computation but more accurate results."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "Gap"
-msgstr ""
-
-#: apps/core/forms.py
-msgid ""
-"The distance between matching unique n-grams; 600 should work well for clean "
-"OCR or texts where passages align to different portions of the witness text. "
-"To force end-to-end alignment of two documents, increase to 1,000,000."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "Merge aligned text with existing transcription"
-msgstr ""
-
-#: apps/core/forms.py
-msgid ""
-"If checked, the aligner will reuse the text of the original transcription "
-"when alignment could not be performed; if unchecked, those lines will be "
-"blank."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "Use full transcribed document"
-msgstr ""
-
-#: apps/core/forms.py
-msgid ""
-"If checked, the aligner will use all transcribed pages of the document to "
-"find matches. If unchecked, it will compare each page to the text separately."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "Line length match threshold"
-msgstr ""
-
-#: apps/core/forms.py
-msgid ""
-"Minimum proportion (0.0–1.0) of aligned line length to original "
-"transcription, below which matches are ignored. At 0.0, all matches are "
-"accepted."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "Region types to include in the alignment."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "Layer name"
-msgstr ""
-
-#: apps/core/forms.py
-msgid ""
-"Name for the new transcription layer produced by this alignment. If you "
-"reuse an existing layer name, the layer will be overwritten; use caution."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "You must supply a textual witness (reference text)."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "You may only supply one witness text (file upload or existing text)."
-msgstr ""
-
-#: apps/core/forms.py
-msgid ""
-"Alignment layer name cannot be the same as the transcription you are trying "
-"to align."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "Max offset and beam size cannot both be non-zero."
-msgstr ""
-
-#: apps/core/forms.py
 msgid "The model is already training."
 msgstr ""
 
@@ -314,10 +355,6 @@ msgstr ""
 #: apps/core/forms.py
 msgid ""
 "You need to choose a model to override if the override option is checked."
-msgstr ""
-
-#: apps/core/forms.py
-msgid "You can't overwrite the existing file of a model you don't own."
 msgstr ""
 
 #: apps/core/forms.py
@@ -357,11 +394,140 @@ msgid "Top to bottom"
 msgstr ""
 
 #: apps/core/models.py
+msgid "baseline"
+msgstr ""
+
+#: apps/core/models.py
+msgid "middle"
+msgstr ""
+
+#: apps/core/models.py
+msgid "top"
+msgstr ""
+
+#: apps/core/models.py
+msgid "bottom"
+msgstr ""
+
+#: apps/core/models.py
+msgid "text top"
+msgstr ""
+
+#: apps/core/models.py
+msgid "text bottom"
+msgstr ""
+
+#: apps/core/models.py
+msgid "subscript"
+msgstr ""
+
+#: apps/core/models.py
+msgid "superscript"
+msgstr ""
+
+#: apps/core/models.py
+msgid "ttf, otf, woff or woff2"
+msgstr ""
+
+#: apps/core/models.py
+msgid "size"
+msgstr ""
+
+#: apps/core/models.py
+msgid "scale factor, 1.0 keeps the font as it is"
+msgstr ""
+
+#: apps/core/models.py
+msgid "ascent"
+msgstr ""
+
+#: apps/core/models.py
+msgid "room above the baseline, raise it when tall glyphs get cut"
+msgstr ""
+
+#: apps/core/models.py
+msgid "descent"
+msgstr ""
+
+#: apps/core/models.py
+msgid "room below the baseline, raise it when low glyphs get cut"
+msgstr ""
+
+#: apps/core/models.py
+msgid "line height"
+msgstr ""
+
+#: apps/core/models.py
+msgid "in em, empty keeps the default"
+msgstr ""
+
+#: apps/core/models.py
+msgid "height"
+msgstr ""
+
+#: apps/core/models.py
+msgid "in em, empty uses 1.1"
+msgstr ""
+
+#: apps/core/models.py
+msgid "top padding"
+msgstr ""
+
+#: apps/core/models.py
+msgid "in em, moves the text down"
+msgstr ""
+
+#: apps/core/models.py
+msgid "bottom padding"
+msgstr ""
+
+#: apps/core/models.py
+msgid "in em, moves the text up"
+msgstr ""
+
+#: apps/core/models.py
+msgid "top margin"
+msgstr ""
+
+#: apps/core/models.py
+msgid "in em, moves the box down"
+msgstr ""
+
+#: apps/core/models.py
+msgid "bottom margin"
+msgstr ""
+
+#: apps/core/models.py
+msgid "in em, can be negative to take back the top padding"
+msgstr ""
+
+#: apps/core/models.py
+msgid "vertical align"
+msgstr ""
+
+#: apps/core/models.py
+msgid "empty keeps the default"
+msgstr ""
+
+#: apps/core/models.py
+msgid ""
+"An optional URL pointing to an external document that explains content "
+"editing and authorship guidelines for this project, in order to guide a team "
+"or group towards consistent practices for manual segmentation/transcription."
+msgstr ""
+
+#: apps/core/models.py
 msgid "Share with users"
 msgstr ""
 
 #: apps/core/models.py
 msgid "Share with teams"
+msgstr ""
+
+#: apps/core/models.py
+msgid ""
+"Font used to render transcription content for documents in this project, "
+"unless overridden at the document level."
 msgstr ""
 
 #: apps/core/models.py
@@ -418,11 +584,13 @@ msgid ""
 msgstr ""
 
 #: apps/core/models.py
-msgid "Couldn't find the alignment task."
+msgid ""
+"Font used to render this document's transcription content, overriding the "
+"project and user fonts."
 msgstr ""
 
 #: apps/core/models.py
-msgid "Binarized image needs to be the same size as original image."
+msgid "Couldn't find the alignment task."
 msgstr ""
 
 #: apps/core/models.py apps/users/models.py
@@ -489,16 +657,11 @@ msgstr ""
 msgid "Recognize"
 msgstr ""
 
-#: apps/core/models.py
-msgid "Couldn't find the training task."
-msgstr ""
-
 #: apps/core/tasks.py
-msgid "Something went wrong during the binarization!"
-msgstr ""
-
-#: apps/core/tasks.py
-msgid "Binarization done!"
+#, python-format
+msgid ""
+"Training needs at least %(minimum)d transcribed lines, it got %(count)d: a "
+"tenth of them are kept to evaluate the model."
 msgstr ""
 
 #: apps/core/tasks.py
@@ -526,15 +689,15 @@ msgid "Segmentation done!"
 msgstr ""
 
 #: apps/core/tasks.py
-msgid "Something went wrong during the training process!"
-msgstr ""
-
-#: apps/core/tasks.py
 msgid "Something went wrong during the transcription!"
 msgstr ""
 
 #: apps/core/tasks.py
 msgid "Transcription done!"
+msgstr ""
+
+#: apps/core/tasks.py
+msgid "Something went wrong during the training process!"
 msgstr ""
 
 #: apps/core/tasks.py
@@ -545,8 +708,38 @@ msgstr ""
 msgid "Alignment done!"
 msgstr ""
 
+#: apps/core/tasks.py
+msgid "Your replacements are being applied..."
+msgstr ""
+
+#: apps/core/tasks.py
+msgid "All replacements failed"
+msgstr ""
+
+#: apps/core/tasks.py
+msgid "Replacements applied with some errors"
+msgstr ""
+
+#: apps/core/tasks.py
+msgid "Replacements applied!"
+msgstr ""
+
+#: apps/core/validators.py
+msgid ""
+"The reference text is not encoded in UTF-8. Please convert the file to UTF-8 "
+"and upload it again."
+msgstr ""
+
+#: apps/core/validators.py
+msgid "The file of this reference text is missing. Please upload it again."
+msgstr ""
+
 #: apps/core/views.py
 msgid "Project created successfully!"
+msgstr ""
+
+#: apps/core/views.py
+msgid "Project updated successfully!"
 msgstr ""
 
 #: apps/core/views.py
@@ -609,8 +802,35 @@ msgstr ""
 msgid "Document was successfully migrated to the selected project!"
 msgstr ""
 
-#: apps/imports/forms.py
+#: apps/imports/fetch.py
+msgid "Only http and https addresses can be imported."
+msgstr ""
+
+#: apps/imports/fetch.py
+msgid ""
+"You're not allowed to import files from this domain, please contact your "
+"instance administrator."
+msgstr ""
+
+#: apps/imports/fetch.py
+msgid "The address is missing a host."
+msgstr ""
+
+#: apps/imports/fetch.py apps/imports/forms.py
 msgid "The document is unreachable, unreadable or the host timed out."
+msgstr ""
+
+#: apps/imports/fetch.py
+msgid "Importing from a private or local network address is not allowed."
+msgstr ""
+
+#: apps/imports/fetch.py
+msgid "Too many redirects while fetching the document."
+msgstr ""
+
+#: apps/imports/forms.py
+#, python-brace-format
+msgid "Failed to download the document pointed to by the given uri ({error})."
 msgstr ""
 
 #: apps/imports/forms.py
@@ -663,18 +883,7 @@ msgid "A single ALTO or PAGE XML file."
 msgstr ""
 
 #: apps/imports/forms.py
-msgid ""
-"You're not allowed to import files from this domain, please contact your "
-"instance administrator."
-msgstr ""
-
-#: apps/imports/forms.py
 msgid "Choose one type of import."
-msgstr ""
-
-#: apps/imports/forms.py
-#, python-format
-msgid "Import in %(document_name)s"
 msgstr ""
 
 #: apps/imports/forms.py
@@ -687,7 +896,68 @@ msgid ""
 msgstr ""
 
 #: apps/imports/forms.py
-msgid "Select at least one image to export."
+msgid "Include character bounding boxes."
+msgstr ""
+
+#: apps/imports/forms.py
+msgid ""
+"This data is only present for transcriptions coming from automatic "
+"recognition and is invalidated by manual edition."
+msgstr ""
+
+#: apps/imports/forms.py
+msgid "Include metadata"
+msgstr ""
+
+#: apps/imports/forms.py
+msgid "Includes document metadata and part metadata."
+msgstr ""
+
+#: apps/imports/forms.py
+msgid "Include OCR models"
+msgstr ""
+
+#: apps/imports/forms.py
+msgid "Includes the OCR models used to produce the transcriptions."
+msgstr ""
+
+#: apps/imports/forms.py
+msgid "Include all transcriptions"
+msgstr ""
+
+#: apps/imports/forms.py
+msgid "Includes all transcriptions of the document, not only the one selected."
+msgstr ""
+
+#: apps/imports/forms.py
+msgid "Include annotations"
+msgstr ""
+
+#: apps/imports/forms.py
+msgid "Includes image and text annotations."
+msgstr ""
+
+#: apps/imports/forms.py
+msgid "Anonymize users"
+msgstr ""
+
+#: apps/imports/forms.py
+msgid "Replaces user identifiers in the export with opaque tokens."
+msgstr ""
+
+#: apps/imports/forms.py
+msgid "Archive format"
+msgstr ""
+
+#: apps/imports/forms.py
+msgid ""
+"Container format for the downloaded archive. Only applies to the JSON "
+"exporter."
+msgstr ""
+
+#: apps/imports/forms.py
+#, python-format
+msgid "Download Archive %(document_name)s"
 msgstr ""
 
 #: apps/imports/forms.py
@@ -696,17 +966,11 @@ msgid "Export %(document_name)s"
 msgstr ""
 
 #: apps/imports/forms.py
-msgid "A file containing a document ontology in JSON format"
+msgid "A file containing a document ontology in JSON or YAML format"
 msgstr ""
 
 #: apps/imports/parsers.py
 msgid "Invalid PDF file."
-msgstr ""
-
-#: apps/imports/parsers.py
-msgid ""
-"You ran out of disk storage. {n_pages - page_nb} pages were left to import "
-"(over {n_pages - start_at})"
 msgstr ""
 
 #: apps/imports/parsers.py
@@ -724,12 +988,6 @@ msgstr ""
 
 #: apps/imports/parsers.py
 msgid "Zip file appears to be corrupted."
-msgstr ""
-
-#: apps/imports/parsers.py
-msgid ""
-"You ran out of disk storage. {total - index} files were left to import (over "
-"{total - start_at})"
 msgstr ""
 
 #: apps/imports/parsers.py
@@ -801,12 +1059,6 @@ msgid "Empty or invalid manifest, no images found."
 msgstr ""
 
 #: apps/imports/parsers.py
-msgid ""
-"You ran out of disk storage. {total - i} canvases were left to import (over "
-"{total - start_at})"
-msgstr ""
-
-#: apps/imports/parsers.py
 #, python-brace-format
 msgid "Error while fetching {filename}: {error}"
 msgstr ""
@@ -839,11 +1091,11 @@ msgstr ""
 msgid "Download"
 msgstr ""
 
-#: apps/reporting/models.py
+#: apps/reporting/models.py escriptorium/templates/instance_status.html
 msgid "Queued"
 msgstr ""
 
-#: apps/reporting/models.py
+#: apps/reporting/models.py escriptorium/templates/instance_status.html
 msgid "Running"
 msgstr ""
 
@@ -873,6 +1125,54 @@ msgid_plural "%d invitations were resent."
 msgstr[0] ""
 msgstr[1] ""
 
+#: apps/users/admin.py
+msgid "You do not have permission to send invitations."
+msgstr ""
+
+#: apps/users/admin.py
+#, python-brace-format
+msgid "Successfully sent {count} invitations."
+msgstr ""
+
+#: apps/users/admin.py
+#, python-brace-format
+msgid " The following emails were invalid and were skipped: {emails}"
+msgstr ""
+
+#: apps/users/admin.py
+#: escriptorium/templates/admin/users/invitation/change_list.html
+msgid "Bulk Invite"
+msgstr ""
+
+#: apps/users/forms.py
+msgid "CSV file with emails"
+msgstr ""
+
+#: apps/users/forms.py
+msgid "Upload a CSV file with one email per line."
+msgstr ""
+
+#: apps/users/forms.py
+msgid "Emails"
+msgstr ""
+
+#: apps/users/forms.py
+msgid "Enter one email per line."
+msgstr ""
+
+#: apps/users/forms.py apps/users/models.py
+#: escriptorium/templates/users/invitation_form.html
+msgid "Team"
+msgstr ""
+
+#: apps/users/forms.py
+msgid "Optional: set an expiry date for these accounts"
+msgstr ""
+
+#: apps/users/forms.py
+msgid "Please provide either a CSV file or enter emails directly."
+msgstr ""
+
 #: apps/users/forms.py
 msgid "Email or username."
 msgstr ""
@@ -899,6 +1199,23 @@ msgid "email address"
 msgstr ""
 
 #: apps/users/models.py
+msgid ""
+"Use the legacy version of the user interface. If unchecked, features that "
+"have not yet been ported to the new interface may become unavailable. "
+"Likewise, if checked, newer features may become unavailable."
+msgstr ""
+
+#: apps/users/models.py
+msgid "Preferred transcription font"
+msgstr ""
+
+#: apps/users/models.py
+msgid ""
+"Font used to render transcription content in the editor, unless overridden "
+"at the document or project level."
+msgstr ""
+
+#: apps/users/models.py
 msgid "Error"
 msgstr ""
 
@@ -915,10 +1232,6 @@ msgid "Accepted"
 msgstr ""
 
 #: apps/users/models.py
-msgid "Team"
-msgstr ""
-
-#: apps/users/models.py
 #, python-brace-format
 msgid "{username} accepted your invitation!"
 msgstr ""
@@ -928,7 +1241,26 @@ msgid "Invitation sent successfully!"
 msgstr ""
 
 #: apps/users/views.py
+msgid "You do not have permission to invite users."
+msgstr ""
+
+#: apps/users/views.py
+#, python-format
+msgid "Successfully sent %(count)d invitations."
+msgstr ""
+
+#: apps/users/views.py
+#, python-format
+msgid "Skipped invalid: %(emails)s"
+msgstr ""
+
+#: apps/users/views.py
 msgid "Successfully registered, you can now log in!"
+msgstr ""
+
+#: apps/users/views.py
+#, python-format
+msgid "Invitation sent to %(email)s."
 msgstr ""
 
 #: apps/users/views.py
@@ -967,6 +1299,140 @@ msgstr ""
 msgid "Message successfully sent."
 msgstr ""
 
+#: contributors_example/contributors_list.html
+msgid "Steering Committee"
+msgstr ""
+
+#: contributors_example/contributors_list.html
+msgid ""
+"The Steering Committee has met once a week since the project’s inception and "
+"serves primarily to coordinate the work of the different contributors and to "
+"make short-term and strategic decisions about the software, its design and "
+"implementation."
+msgstr ""
+
+#: contributors_example/contributors_list.html
+msgid "Founding Team"
+msgstr ""
+
+#: contributors_example/contributors_list.html
+msgid ""
+"The ‘core’ team are the founding members of the eScriptorium project and "
+"have led its development and implementation since the beginning. The two "
+"developers have worked full-time on kraken and eScriptorium since the "
+"beginning, and the two co-directors have been primarily responsible for "
+"coordinating the development, contributions and funding applications."
+msgstr ""
+
+#: contributors_example/contributors_list.html
+msgid "Former Committee Members"
+msgstr ""
+
+#: contributors_example/contributors_list.html
+msgid "Current & Former Intern Students"
+msgstr ""
+
+#: contributors_example/contributors_list.html
+msgid ""
+"The following have contributed as intern students (in alphabetical order):"
+msgstr ""
+
+#: contributors_example/contributors_list.html
+msgid "Contributors to Source Code"
+msgstr ""
+
+#: contributors_example/contributors_list.html
+msgid ""
+"Being Free and Open-Source software, the source code of eScriptorium has "
+"benefitted from many contributions, ranging from specific bug-fixes or the "
+"implementation of a given feature through to several years of full-time "
+"development. The following list is correct at the time of writing, in "
+"alphabetical order by last name, but more details and any updates can also "
+"be seen from the project GitLab repository."
+msgstr ""
+
+#: contributors_example/contributors_list.html
+msgid "Other Contributors"
+msgstr ""
+
+#: contributors_example/contributors_list.html
+msgid ""
+"We have done our best to note the contributors to the eScriptorium software, "
+"but if you or anyone you know is missing then do please let us know."
+msgstr ""
+
+#: contributors_example/contributors_list.html
+msgid ""
+"We are also very grateful for other types of contribution that is not "
+"specifically related to the software. We cannot list all of these here, but "
+"they include the publication of open datasets (such as those on HTR-United), "
+"open models (particularly those on the kraken open model repository), "
+"tickets reporting bugs and improvements, writing documentation, organising "
+"training sessions, producing plugins and other tools to use with kraken and "
+"eScriptorium, and so on."
+msgstr ""
+
+#: contributors_example/credits_list.html
+msgid "Institutions & Funding"
+msgstr ""
+
+#: contributors_example/credits_list.html
+msgid ""
+"In addition to the support of AOROC and the EPHE, eScriptorium has "
+"benefitted from a significant number of institutions and funding sources, "
+"including the following:"
+msgstr ""
+
+#: contributors_example/credits_list.html
+msgid "Funded salaries of two developers over multiple years…"
+msgstr ""
+
+#: contributors_example/credits_list.html
+msgid "Funded the acquisition of HPC hardware and servers…"
+msgstr ""
+
+#: contributors_example/credits_list.html
+msgid "Funded the development of the virtual keyboard with Teklia."
+msgstr ""
+
+#: contributors_example/credits_list.html
+msgid ""
+"Funded salaries of two developers over multiple years, as well as sustaining "
+"the HPC…"
+msgstr ""
+
+#: contributors_example/credits_list.html
+msgid "Funded advanced line-joining interface…"
+msgstr ""
+
+#: contributors_example/credits_list.html
+msgid "Funded UI development…"
+msgstr ""
+
+#: contributors_example/credits_list.html
+msgid "Funded SLURM-based task execution…"
+msgstr ""
+
+#: contributors_example/credits_list.html
+msgid "Other Contributions"
+msgstr ""
+
+#: contributors_example/credits_list.html
+msgid ""
+"We are also very grateful for other types of contribution, such as open "
+"datasets (particularly those on HTR-United), open models, tickets reporting "
+"bugs and improvements, documentation, organising training sessions, "
+"producing plugins and other tools…"
+msgstr ""
+
+#: contributors_example/service_hosting.html
+msgid "Service hosted and maintained by"
+msgstr ""
+
+#: contributors_example/service_hosting.html
+msgid "Inria Paris"
+msgstr ""
+
 #: escriptorium/settings.py
 msgid "English"
 msgstr ""
@@ -987,11 +1453,36 @@ msgstr ""
 msgid "Page not found."
 msgstr ""
 
+#: escriptorium/templates/admin/core/instancesettings/change_form.html
+msgid ""
+"Grant the selected default permissions to every active user? This cannot be "
+"undone automatically."
+msgstr ""
+
+#: escriptorium/templates/admin/core/instancesettings/change_form.html
+msgid "Save and apply default permissions to all existing users"
+msgstr ""
+
+#: escriptorium/templates/admin/users/invitation/bulk_invite.html
+#: escriptorium/templates/users/invitation_form.html
+msgid "OR"
+msgstr ""
+
+#: escriptorium/templates/admin/users/invitation/bulk_invite.html
+#: escriptorium/templates/users/invitation_form.html
+msgid "Send Invitations"
+msgstr ""
+
+#: escriptorium/templates/admin/users/invitation/change_list.html
+msgid "Add invitation"
+msgstr ""
+
 #: escriptorium/templates/base.html
 msgid "About"
 msgstr ""
 
-#: escriptorium/templates/base.html
+#: escriptorium/templates/base.html escriptorium/templates/users/contactus.html
+#: homepage_example/instance_contact.html
 msgid "Contact"
 msgstr ""
 
@@ -1000,12 +1491,21 @@ msgid "Search in all your projects"
 msgstr ""
 
 #: escriptorium/templates/base.html
+#: escriptorium/templates/core/search/search.html
+#: escriptorium/templates/reporting/quotas_leaderboard.html
+msgid "Search"
+msgstr ""
+
+#: escriptorium/templates/base.html
+msgid "Find & Replace"
+msgstr ""
+
+#: escriptorium/templates/base.html
 #: escriptorium/templates/core/project_list.html
 msgid "My Projects"
 msgstr ""
 
 #: escriptorium/templates/base.html
-#: escriptorium/templates/core/models_list/main.html
 msgid "My Models"
 msgstr ""
 
@@ -1032,7 +1532,16 @@ msgid "Tasks monitoring"
 msgstr ""
 
 #: escriptorium/templates/base.html
+msgid "Downloads"
+msgstr ""
+
+#: escriptorium/templates/base.html
+#: escriptorium/templates/reporting/quotas_leaderboard.html
 msgid "Leaderboard"
+msgstr ""
+
+#: escriptorium/templates/base.html escriptorium/templates/instance_status.html
+msgid "Instance status"
 msgstr ""
 
 #: escriptorium/templates/base.html
@@ -1040,6 +1549,7 @@ msgid "Site administration"
 msgstr ""
 
 #: escriptorium/templates/base.html
+#: escriptorium/templates/users/group_detail_invite.html
 msgid "Invite"
 msgstr ""
 
@@ -1049,6 +1559,39 @@ msgstr ""
 
 #: escriptorium/templates/base.html
 msgid "Login"
+msgstr ""
+
+#: escriptorium/templates/core/contributors.html
+#: escriptorium/templates/core/home.html
+msgid "Contributors"
+msgstr ""
+
+#: escriptorium/templates/core/contributors.html
+msgid "The contributors list will be available here soon."
+msgstr ""
+
+#: escriptorium/templates/core/credits.html
+#: escriptorium/templates/core/home.html
+msgid "Credits"
+msgstr ""
+
+#: escriptorium/templates/core/credits.html
+msgid ""
+"eScriptorium and kraken are Free and Open-Source Software developed by a "
+"team in the laboratoire AOROC (CNRS PSL, UMR 8546) at the École Pratique des "
+"Hautes Études – Université PSL."
+msgstr ""
+
+#: escriptorium/templates/core/credits.html
+msgid "The credits list will be available here soon."
+msgstr ""
+
+#: escriptorium/templates/core/document_dashboard.html
+#: escriptorium/templates/core/project_dashboard.html
+#: escriptorium/templates/core/training.html
+msgid ""
+"This page is not available in legacy mode. Visit your user settings to "
+"disable legacy mode."
 msgstr ""
 
 #: escriptorium/templates/core/document_form.html
@@ -1166,14 +1709,6 @@ msgid "Cancel training"
 msgstr ""
 
 #: escriptorium/templates/core/document_images.html
-msgid "Binarize selected images."
-msgstr ""
-
-#: escriptorium/templates/core/document_images.html
-msgid "Binarize"
-msgstr ""
-
-#: escriptorium/templates/core/document_images.html
 msgid "Segment selected images."
 msgstr ""
 
@@ -1205,6 +1740,7 @@ msgstr ""
 
 #: escriptorium/templates/core/document_images.html
 #: escriptorium/templates/core/document_nav.html
+#: escriptorium/templates/core/project_nav.html
 #: escriptorium/templates/core/search/base.html
 msgid "Edit"
 msgstr ""
@@ -1313,6 +1849,7 @@ msgid "Images"
 msgstr ""
 
 #: escriptorium/templates/core/document_nav.html
+#: escriptorium/templates/core/models_list/main.html
 msgid "Models"
 msgstr ""
 
@@ -1412,6 +1949,14 @@ msgstr ""
 msgid "Text Annotations"
 msgstr ""
 
+#: escriptorium/templates/core/document_ontology_overview.html
+msgid "Ontology Overview"
+msgstr ""
+
+#: escriptorium/templates/core/documents_tasks_list.html
+msgid "Task Monitoring"
+msgstr ""
+
 #: escriptorium/templates/core/home.html
 msgid "Homepage"
 msgstr ""
@@ -1420,6 +1965,10 @@ msgstr ""
 msgid ""
 "eScriptorium: A Digital Text Production Pipeline for Print and Handwritten "
 "Texts using machine learning techniques."
+msgstr ""
+
+#: escriptorium/templates/core/home.html
+msgid "Sign in"
 msgstr ""
 
 #: escriptorium/templates/core/home.html
@@ -1462,6 +2011,31 @@ msgid ""
 msgstr ""
 
 #: escriptorium/templates/core/home.html
+msgid "Service originally developed by"
+msgstr ""
+
+#: escriptorium/templates/core/home.html
+msgid "École Pratique des Hautes Études (EPHE)"
+msgstr ""
+
+#: escriptorium/templates/core/home.html
+msgid "See"
+msgstr ""
+
+#: escriptorium/templates/core/home.html
+msgid "contributors history"
+msgstr ""
+
+#: escriptorium/templates/core/home.html
+#: escriptorium/templates/core/models_list/rights/main.html
+msgid "or"
+msgstr ""
+
+#: escriptorium/templates/core/home.html
+msgid "credits"
+msgstr ""
+
+#: escriptorium/templates/core/home.html
 msgid "Resources"
 msgstr ""
 
@@ -1470,11 +2044,35 @@ msgid "Tutorial"
 msgstr ""
 
 #: escriptorium/templates/core/home.html
-msgid "eScriptorium open source code"
+msgid "User mailing list"
 msgstr ""
 
 #: escriptorium/templates/core/home.html
-msgid "eScriptorium Blog"
+msgid "Community Chat"
+msgstr ""
+
+#: escriptorium/templates/core/home.html
+msgid "General Website"
+msgstr ""
+
+#: escriptorium/templates/core/home.html
+msgid "Blog"
+msgstr ""
+
+#: escriptorium/templates/core/home.html
+msgid "eScripta Blog"
+msgstr ""
+
+#: escriptorium/templates/core/home.html
+msgid "For Developers"
+msgstr ""
+
+#: escriptorium/templates/core/home.html
+msgid "eScriptorium Application"
+msgstr ""
+
+#: escriptorium/templates/core/home.html
+msgid "Acknowledgements"
 msgstr ""
 
 #: escriptorium/templates/core/home.html
@@ -1486,8 +2084,23 @@ msgid "Migrate"
 msgstr ""
 
 #: escriptorium/templates/core/models_list/main.html
+#, python-format
+msgid ""
+"Please be aware that the epoch versions of the models will only be available "
+"for %(MODELS_VERSION_RETENTION)s days."
+msgstr ""
+
+#: escriptorium/templates/core/models_list/main.html
 #: escriptorium/templates/core/ocrmodel_form.html
 msgid "Upload a model"
+msgstr ""
+
+#: escriptorium/templates/core/models_list/main.html
+msgid "Find a model"
+msgstr ""
+
+#: escriptorium/templates/core/models_list/main.html
+msgid "Publish a model"
 msgstr ""
 
 #: escriptorium/templates/core/models_list/rights/delete.html
@@ -1529,7 +2142,7 @@ msgid "Stop sharing"
 msgstr ""
 
 #: escriptorium/templates/core/models_list/rights/main.html
-msgid "or"
+msgid "No shares on this model."
 msgstr ""
 
 #: escriptorium/templates/core/models_list/rights/main.html
@@ -1675,6 +2288,10 @@ msgid "Content"
 msgstr ""
 
 #: escriptorium/templates/core/search/base.html
+msgid "Replacement preview"
+msgstr ""
+
+#: escriptorium/templates/core/search/base.html
 msgid "Image preview"
 msgstr ""
 
@@ -1748,6 +2365,10 @@ msgid "Find"
 msgstr ""
 
 #: escriptorium/templates/core/search/find_and_replace.html
+msgid "Replace all"
+msgstr ""
+
+#: escriptorium/templates/core/search/find_and_replace.html
 msgid "Filter results by this part"
 msgstr ""
 
@@ -1761,10 +2382,6 @@ msgstr ""
 
 #: escriptorium/templates/core/search/search.html
 msgid "Search feature is deactivated on this instance."
-msgstr ""
-
-#: escriptorium/templates/core/search/search.html
-msgid "Search"
 msgstr ""
 
 #: escriptorium/templates/core/search/search.html
@@ -1783,7 +2400,7 @@ msgid "Share with"
 msgstr ""
 
 #: escriptorium/templates/core/share/share_base.html
-#: escriptorium/templates/users/profile.html
+#: escriptorium/templates/users/profile_group_list.html
 msgid "Teams"
 msgstr ""
 
@@ -1798,6 +2415,10 @@ msgstr ""
 
 #: escriptorium/templates/core/share/share_base.html
 msgid "Share"
+msgstr ""
+
+#: escriptorium/templates/core/training.html
+msgid "Model Training"
 msgstr ""
 
 #: escriptorium/templates/core/wizards/_base.html
@@ -1821,28 +2442,6 @@ msgstr ""
 
 #: escriptorium/templates/core/wizards/align.html
 msgid "Settings"
-msgstr ""
-
-#: escriptorium/templates/core/wizards/binarize.html
-msgid ""
-"Binarization is NOT a mandatory step any more, and might even decrease "
-"quality."
-msgstr ""
-
-#: escriptorium/templates/core/wizards/binarize.html
-msgid "Manually"
-msgstr ""
-
-#: escriptorium/templates/core/wizards/binarize.html
-msgid "Or automatically"
-msgstr ""
-
-#: escriptorium/templates/core/wizards/binarize.html
-msgid "Contrast"
-msgstr ""
-
-#: escriptorium/templates/core/wizards/binarize.html
-msgid "Upload or Binarize"
 msgstr ""
 
 #: escriptorium/templates/core/wizards/import.html
@@ -2095,6 +2694,163 @@ msgstr ""
 msgid "Last page"
 msgstr ""
 
+#: escriptorium/templates/instance_status.html
+msgid "collected at"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "refreshed every 30 s"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Backing services"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "pending"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "none pending"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Users and load"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Active users"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Open pages"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+#, python-format
+msgid "%(users)s user"
+msgid_plural "%(users)s users"
+msgstr[0] ""
+msgstr[1] ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Logins, last 24 h"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "New accounts, last 7 days"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Task queues and workers"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Queue"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Waiting"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Workers"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Worker"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Queues"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "No worker answered."
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Storage"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Media storage"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "free of"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Database"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Tasks"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "queued"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "running"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "last hour"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "finished"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "crashed"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "canceled"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "crash rate"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "last 24 h"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid ""
+"Queued or running reports older than the window, probably left behind by a "
+"worker that stopped"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "stale reports"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Task"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Oldest queued"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Longest running"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Last crashes (24 h)"
+msgstr ""
+
+#: escriptorium/templates/instance_status.html
+msgid "Same data as JSON:"
+msgstr ""
+
 #: escriptorium/templates/registration/login.html
 msgid "Please Sign In"
 msgstr ""
@@ -2120,8 +2876,7 @@ msgid "Your password has successfully been changed."
 msgstr ""
 
 #: escriptorium/templates/registration/password_change_form.html
-#: escriptorium/templates/registration/password_reset_form.html
-msgid "Change your password"
+msgid "Change Password"
 msgstr ""
 
 #: escriptorium/templates/registration/password_change_form.html
@@ -2205,6 +2960,10 @@ msgid ""
 msgstr ""
 
 #: escriptorium/templates/registration/password_reset_form.html
+msgid "Change your password"
+msgstr ""
+
+#: escriptorium/templates/registration/password_reset_form.html
 msgid ""
 "Forgotten your password? Enter your email address below, and we’ll email "
 "instructions for setting a new one."
@@ -2220,6 +2979,10 @@ msgstr ""
 
 #: escriptorium/templates/reporting/document_report.html
 msgid "Document report"
+msgstr ""
+
+#: escriptorium/templates/reporting/document_report.html
+msgid "Transcription"
 msgstr ""
 
 #: escriptorium/templates/reporting/document_report.html
@@ -2280,6 +3043,10 @@ msgstr ""
 msgid ""
 "The vocabulary is the list of all the characters currently used in the "
 "transcription of the document along with their frequency."
+msgstr ""
+
+#: escriptorium/templates/reporting/downloads.html
+msgid "My Exports"
 msgstr ""
 
 #: escriptorium/templates/reporting/project_reports.html
@@ -2387,6 +3154,25 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: escriptorium/templates/reporting/quotas_leaderboard.html
+msgid "Username, email, name or user ID"
+msgstr ""
+
+#: escriptorium/templates/reporting/quotas_leaderboard.html
+msgid "Search users"
+msgstr ""
+
+#: escriptorium/templates/reporting/quotas_leaderboard.html
+msgid "Clear"
+msgstr ""
+
+#: escriptorium/templates/reporting/quotas_leaderboard.html
+#, python-format
+msgid "%(counter)s user"
+msgid_plural "%(counter)s users"
+msgstr[0] ""
+msgstr[1] ""
+
+#: escriptorium/templates/reporting/quotas_leaderboard.html
 msgid "Total"
 msgstr ""
 
@@ -2405,6 +3191,10 @@ msgstr ""
 #: escriptorium/templates/reporting/quotas_leaderboard.html
 #: escriptorium/templates/reporting/taskreport_list.html
 msgid "Disk usage"
+msgstr ""
+
+#: escriptorium/templates/reporting/quotas_leaderboard.html
+msgid "Sort by last week"
 msgstr ""
 
 #: escriptorium/templates/reporting/quotas_leaderboard.html
@@ -2431,6 +3221,10 @@ msgstr ""
 msgid "All time"
 msgstr ""
 
+#: escriptorium/templates/reporting/quotas_leaderboard.html
+msgid "No user matches this search."
+msgstr ""
+
 #: escriptorium/templates/reporting/taskreport_detail.html
 msgid "Status:"
 msgstr ""
@@ -2445,6 +3239,10 @@ msgstr ""
 
 #: escriptorium/templates/reporting/taskreport_detail.html
 msgid "Ended at:"
+msgstr ""
+
+#: escriptorium/templates/reporting/taskreport_list.html
+msgid "My Tasks"
 msgstr ""
 
 #: escriptorium/templates/reporting/taskreport_list.html
@@ -2497,6 +3295,16 @@ msgstr ""
 msgid "You don't have any task report yet."
 msgstr ""
 
+#: escriptorium/templates/users/account_expired.html
+msgid "Account Expired"
+msgstr ""
+
+#: escriptorium/templates/users/account_expired.html
+msgid ""
+"Your account has expired. Please reach out to the person who invited you for "
+"assistance."
+msgstr ""
+
 #: escriptorium/templates/users/contactus.html
 #: escriptorium/templates/users/invitation_form.html
 msgid "Send"
@@ -2531,7 +3339,7 @@ msgid "Sincerely, the eScriptorium team."
 msgstr ""
 
 #: escriptorium/templates/users/group_detail_invite.html
-msgid "Back to profile"
+msgid "Back to teams"
 msgstr ""
 
 #: escriptorium/templates/users/group_detail_invite.html
@@ -2586,7 +3394,39 @@ msgid "Signup"
 msgstr ""
 
 #: escriptorium/templates/users/invitation_form.html
+msgid "Invite Users"
+msgstr ""
+
+#: escriptorium/templates/users/invitation_form.html
+msgid "Invite mode"
+msgstr ""
+
+#: escriptorium/templates/users/invitation_form.html
+msgid "Single"
+msgstr ""
+
+#: escriptorium/templates/users/invitation_form.html
+msgid "Bulk"
+msgstr ""
+
+#: escriptorium/templates/users/invitation_form.html
 msgid "Recipient's information"
+msgstr ""
+
+#: escriptorium/templates/users/invitation_form.html
+msgid "Upload CSV file"
+msgstr ""
+
+#: escriptorium/templates/users/invitation_form.html
+msgid "Paste emails (one per line)"
+msgstr ""
+
+#: escriptorium/templates/users/invitation_form.html
+msgid "Expiry date (optional)"
+msgstr ""
+
+#: escriptorium/templates/users/profile.html
+msgid "Profile Settings"
 msgstr ""
 
 #: escriptorium/templates/users/profile.html
@@ -2667,9 +3507,29 @@ msgid "You are not part of any team yet."
 msgstr ""
 
 #: escriptorium/templates/users/profile_invitations.html
+msgid "Recipient"
+msgstr ""
+
+#: escriptorium/templates/users/profile_invitations.html
+msgid "Group"
+msgstr ""
+
+#: escriptorium/templates/users/profile_invitations.html
+msgid "Status"
+msgstr ""
+
+#: escriptorium/templates/users/profile_invitations.html
 msgid "You didn't send any invitations yet."
 msgstr ""
 
 #: homepage_example/additional_footer.html
 msgid "Powered by"
+msgstr ""
+
+#: homepage_example/instance_contact.html
+msgid "Request an account"
+msgstr ""
+
+#: homepage_example/instance_contact.html
+msgid "Report an issue"
 msgstr ""

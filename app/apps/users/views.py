@@ -180,7 +180,8 @@ class InviteView(LoginRequiredMixin, SuccessMessageMixin, TemplateView):
 
 
 class AcceptGroupInvitation(LoginRequiredMixin, DetailView):
-    model = Invitation
+    # an invitation loses its team when the team is deleted
+    queryset = Invitation.objects.filter(group__isnull=False)
     slug_field = 'token'
 
     def get_success_message(self):

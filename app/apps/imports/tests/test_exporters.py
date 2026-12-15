@@ -3,7 +3,6 @@ import json
 import os
 import shutil
 import tarfile
-from unittest.mock import patch
 from zipfile import ZipFile
 
 from django.test import override_settings
@@ -63,10 +62,6 @@ def format_xml_contents(generated_content, expected_filename):
     ]
 
 
-@patch(
-    "imports.templatetags.export_tags.timezone.now",
-    return_value=datetime.datetime.fromtimestamp(1640995200),
-)
 class ExportersTestCase(CoreFactoryTestCase):
     def setUp(self):
         super().setUp()
@@ -194,7 +189,7 @@ class ExportersTestCase(CoreFactoryTestCase):
             'confidence': 1.0
         } for index, char in enumerate(content)]
 
-    def test_text_exporter_render(self, timezone_mock):
+    def test_text_exporter_render(self):
         exporter = TextExporter(
             self.all_parts_pks,
             self.all_regions_types,
@@ -209,7 +204,7 @@ class ExportersTestCase(CoreFactoryTestCase):
             open(f"{SAMPLES_DIR}/text_export_full.txt").read(),
         )
 
-    def test_text_exporter_render_only_one_part(self, timezone_mock):
+    def test_text_exporter_render_only_one_part(self):
         parts_pk = [self.part.pk]
         exporter = TextExporter(
             parts_pk,
@@ -225,7 +220,7 @@ class ExportersTestCase(CoreFactoryTestCase):
             open(f"{SAMPLES_DIR}/text_export_only_first_part.txt").read(),
         )
 
-    def test_text_exporter_render_only_one_region(self, timezone_mock):
+    def test_text_exporter_render_only_one_region(self):
         region_types = [self.body.pk]
         exporter = TextExporter(
             self.all_parts_pks,
@@ -241,7 +236,7 @@ class ExportersTestCase(CoreFactoryTestCase):
             open(f"{SAMPLES_DIR}/text_export_only_body.txt").read(),
         )
 
-    def test_pagexml_exporter_render(self, timezone_mock):
+    def test_pagexml_exporter_render(self):
         exporter = PageXMLExporter(
             self.all_parts_pks,
             self.all_regions_types,
@@ -269,7 +264,7 @@ class ExportersTestCase(CoreFactoryTestCase):
                 "mets_without_images.xml"
             ))
 
-    def test_pagexml_exporter_render_only_one_part(self, timezone_mock):
+    def test_pagexml_exporter_render_only_one_part(self):
         parts_pk = [self.part.pk]
         exporter = PageXMLExporter(
             parts_pk,
@@ -291,7 +286,7 @@ class ExportersTestCase(CoreFactoryTestCase):
                 "mets_only_part1_without_images.xml"
             ))
 
-    def test_pagexml_exporter_render_only_one_region(self, timezone_mock):
+    def test_pagexml_exporter_render_only_one_region(self):
         region_types = [self.body.pk]
         exporter = PageXMLExporter(
             self.all_parts_pks,
@@ -320,7 +315,7 @@ class ExportersTestCase(CoreFactoryTestCase):
                 "mets_without_images.xml"
             ))
 
-    def test_pagexml_exporter_render_with_images(self, timezone_mock):
+    def test_pagexml_exporter_render_with_images(self):
         include_images = True
         exporter = PageXMLExporter(
             self.all_parts_pks,
@@ -355,7 +350,7 @@ class ExportersTestCase(CoreFactoryTestCase):
                 "mets_with_images.xml"
             ))
 
-    def test_pagexml_exporter_with_graphs(self, timezone_mock):
+    def test_pagexml_exporter_with_graphs(self):
         exporter = PageXMLExporter(
             self.all_parts_pks,
             self.all_regions_types,
@@ -383,7 +378,7 @@ class ExportersTestCase(CoreFactoryTestCase):
                 "mets_without_images.xml"
             ))
 
-    def test_alto_exporter_render(self, timezone_mock):
+    def test_alto_exporter_render(self):
         exporter = AltoExporter(
             self.all_parts_pks,
             self.all_regions_types,
@@ -411,7 +406,7 @@ class ExportersTestCase(CoreFactoryTestCase):
                 "mets_without_images.xml"
             ))
 
-    def test_alto_exporter_render_only_one_part(self, timezone_mock):
+    def test_alto_exporter_render_only_one_part(self):
         parts_pk = [self.part.pk]
         exporter = AltoExporter(
             parts_pk,
@@ -433,7 +428,7 @@ class ExportersTestCase(CoreFactoryTestCase):
                 "mets_only_part1_without_images.xml"
             ))
 
-    def test_alto_exporter_render_only_one_region(self, timezone_mock):
+    def test_alto_exporter_render_only_one_region(self):
         region_types = [self.body.pk]
         exporter = AltoExporter(
             self.all_parts_pks,
@@ -462,7 +457,7 @@ class ExportersTestCase(CoreFactoryTestCase):
                 "mets_without_images.xml"
             ))
 
-    def test_alto_exporter_render_with_images(self, timezone_mock):
+    def test_alto_exporter_render_with_images(self):
         include_images = True
         exporter = AltoExporter(
             self.all_parts_pks,
@@ -497,7 +492,7 @@ class ExportersTestCase(CoreFactoryTestCase):
                 "mets_with_images.xml"
             ))
 
-    def test_alto_exporter_with_graphs(self, timezone_mock):
+    def test_alto_exporter_with_graphs(self):
         exporter = AltoExporter(
             self.all_parts_pks,
             self.all_regions_types,
@@ -526,7 +521,7 @@ class ExportersTestCase(CoreFactoryTestCase):
             ))
 
     @override_settings(VERSION_DATE="1.0.0-testing")
-    def test_openiti_markdown_exporter_render(self, timezone_mock):
+    def test_openiti_markdown_exporter_render(self):
         exporter = OpenITIMARkdownExporter(
             self.all_parts_pks,
             self.all_regions_types,
@@ -554,8 +549,28 @@ class ExportersTestCase(CoreFactoryTestCase):
                 ).read(),
             )
 
+    def test_openiti_markdown_exporter_dates(self):
+        """The dates are those of the page, not the time of the export."""
+        DocumentPart.objects.filter(pk=self.part.pk).update(
+            created_at=datetime.datetime(2022, 1, 1, tzinfo=datetime.timezone.utc),
+            updated_at=datetime.datetime(2023, 2, 3, 4, 5, 6, tzinfo=datetime.timezone.utc),
+        )
+        exporter = OpenITIMARkdownExporter(
+            [self.part.pk],
+            self.all_regions_types,
+            self.include_images,
+            False,
+            *self.params
+        )
+        exporter.render()
+
+        with ZipFile(exporter.filepath, "r") as archive:
+            content = archive.read(self.part_md_export_filename).decode()
+        self.assertIn("#META# CREATED: 2022-01-01T00:00:00+00:00\n", content)
+        self.assertIn("#META# LAST CHANGE: 2023-02-03T04:05:06+00:00\n", content)
+
     @override_settings(VERSION_DATE="1.0.0-testing")
-    def test_openiti_markdown_exporter_render_only_one_part(self, timezone_mock):
+    def test_openiti_markdown_exporter_render_only_one_part(self):
         parts_pk = [self.part.pk]
         exporter = OpenITIMARkdownExporter(
             parts_pk,
@@ -576,7 +591,7 @@ class ExportersTestCase(CoreFactoryTestCase):
             )
 
     @override_settings(VERSION_DATE="1.0.0-testing")
-    def test_openiti_markdown_exporter_render_only_one_region(self, timezone_mock):
+    def test_openiti_markdown_exporter_render_only_one_region(self):
         region_types = [self.body.pk]
         exporter = OpenITIMARkdownExporter(
             self.all_parts_pks,
@@ -608,7 +623,7 @@ class ExportersTestCase(CoreFactoryTestCase):
             )
 
     @override_settings(VERSION_DATE="1.0.0-testing")
-    def test_openiti_markdown_exporter_render_with_images(self, timezone_mock):
+    def test_openiti_markdown_exporter_render_with_images(self):
         include_images = True
         exporter = OpenITIMARkdownExporter(
             self.all_parts_pks,
@@ -643,7 +658,7 @@ class ExportersTestCase(CoreFactoryTestCase):
             )
 
     @override_settings(VERSION_DATE="1.0.0-testing")
-    def test_tei_xml_exporter_render(self, timezone_mock):
+    def test_tei_xml_exporter_render(self):
         exporter = TEIXMLExporter(
             self.all_parts_pks,
             self.all_regions_types,
@@ -668,7 +683,7 @@ class ExportersTestCase(CoreFactoryTestCase):
             )
 
     @override_settings(VERSION_DATE="1.0.0-testing")
-    def test_tei_xml_exporter_render_only_one_part(self, timezone_mock):
+    def test_tei_xml_exporter_render_only_one_part(self):
         parts_pk = [self.part.pk]
         exporter = TEIXMLExporter(
             parts_pk,
@@ -687,7 +702,7 @@ class ExportersTestCase(CoreFactoryTestCase):
             )
 
     @override_settings(VERSION_DATE="1.0.0-testing")
-    def test_tei_xml_exporter_render_only_one_region(self, timezone_mock):
+    def test_tei_xml_exporter_render_only_one_region(self):
         region_types = [self.body.pk]
         exporter = TEIXMLExporter(
             self.all_parts_pks,
@@ -719,7 +734,7 @@ class ExportersTestCase(CoreFactoryTestCase):
             )
 
     @override_settings(VERSION_DATE="1.0.0-testing")
-    def test_tei_xml_exporter_render_with_images(self, timezone_mock):
+    def test_tei_xml_exporter_render_with_images(self):
         include_images = True
         exporter = TEIXMLExporter(
             self.all_parts_pks,
@@ -749,7 +764,7 @@ class ExportersTestCase(CoreFactoryTestCase):
                 open(f"{SAMPLES_DIR}/tei_xml_export_full_part2.xml", "rb").read(),
             )
 
-    def test_export_orphan_lines(self, timezone_mock):
+    def test_export_orphan_lines(self):
         line = Line.objects.create(
             baseline=[[200, 45], [500, 45]],
             mask=[[200, 30], [500, 30], [500, 60], [200, 60]],
@@ -778,7 +793,7 @@ class ExportersTestCase(CoreFactoryTestCase):
             open(f"{SAMPLES_DIR}/text_export_orphan_lines.txt").read(),
         )
 
-    def test_export_undefined_regions(self, timezone_mock):
+    def test_export_undefined_regions(self):
         block = Block.objects.create(
             box=[[190, 25], [510, 65]],
             document_part=self.part,
@@ -836,7 +851,7 @@ class ExportersTestCase(CoreFactoryTestCase):
                      for line in archive.read(PARTS_FILENAME).decode().splitlines()]
         return names, document, config, parts
 
-    def test_json_exporter_render(self, timezone_mock):
+    def test_json_exporter_render(self):
         path = self.json_export()
         self.assertTrue(path.endswith('.zip'))
         names, document, config, parts = self.read_zip(path)
@@ -863,19 +878,19 @@ class ExportersTestCase(CoreFactoryTestCase):
             self.assertEqual(first_line['external_id'], 'eSc_line_%d1' % index)
             self.assertNotIn('characters', first_line['transcriptions'][0])
 
-    def test_json_exporter_region_filter(self, timezone_mock):
+    def test_json_exporter_region_filter(self):
         _, _, config, parts = self.read_zip(self.json_export(region_types=[self.body.pk]))
         self.assertEqual(config['region_types'], [self.body.pk])
         for part in parts:
             self.assertEqual([r['typology']['name'] for r in part['regions']], ['body'])
             self.assertEqual(len(part['regions'][0]['lines']), 3)
 
-    def test_json_exporter_characters(self, timezone_mock):
+    def test_json_exporter_characters(self):
         _, _, _, parts = self.read_zip(self.json_export(include_characters=True))
         title = parts[0]['regions'][0]['lines'][0]['transcriptions'][0]
         self.assertEqual(''.join(g['c'] for g in title['characters']), CONTENTS[0]['title'])
 
-    def test_json_exporter_anonymizes_authors(self, timezone_mock):
+    def test_json_exporter_anonymizes_authors(self):
         lt = LineTranscription.objects.filter(line__document_part=self.part).order_by('pk').first()
         lt.version_author = 'alice'
         lt.save()
@@ -896,7 +911,7 @@ class ExportersTestCase(CoreFactoryTestCase):
                 else:
                     self.assertEqual(authors, ['bob', 'alice'])
 
-    def test_json_exporter_tar_with_images(self, timezone_mock):
+    def test_json_exporter_tar_with_images(self):
         path = self.json_export(include_images=True, archive_format='tar.gz')
         self.assertTrue(path.endswith('.tar.gz'))
         with tarfile.open(path) as archive:

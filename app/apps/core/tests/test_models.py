@@ -15,7 +15,7 @@ from easy_thumbnails.files import get_thumbnailer
 from easy_thumbnails.models import Thumbnail
 from PIL import Image
 
-from core.models import DocumentPart, LineTranscription, OcrModel, Transcription
+from core.models import DocumentPart, Line, LineTranscription, OcrModel, Transcription
 from core.tests.factory import CoreFactoryTestCase, CoreFactoryTransactionTestCase
 from reporting.models import TaskReport
 
@@ -667,6 +667,36 @@ class DocumentPartRotateTestCase(CoreFactoryTestCase):
         part.refresh_from_db()
         self.assertTrue(part.image.name.endswith('_rot180.png'), part.image.name)
         self.assertLessEqual(len(part.image.name), max_length)
+
+
+class DocumentPartTranscribeTaskTestCase(CoreFactoryTestCase):
+    """Transcribing a page that has no lines segments it first (#1178)."""
+
+    def setUp(self):
+        super().setUp()
+        self.part = self.factory.make_part()
+        self.part.workflow_state = DocumentPart.WORKFLOW_STATE_CONVERTED
+        self.part.save()
+        self.model = self.factory.make_model(self.part.document)
+        self.kwargs = {'user_pk': self.part.document.owner.pk, 'model_pk': self.model.pk,
+                       'transcription_pk': self.factory.make_transcription(document=self.part.document).pk}
+
+    def test_unsegmented_page_is_segmented_into_regions_and_lines(self):
+        tasks = self.part.task('transcribe', commit=False, **self.kwargs)
+
+        self.assertEqual([t.task for t in tasks], ['core.tasks.segment', 'core.tasks.transcribe'])
+        segment = tasks[0].kwargs
+        self.assertEqual(segment['steps'], 'both')
+        # the recognition model is not a segmentation model
+        self.assertNotIn('model_pk', segment)
+        self.assertEqual(tasks[1].kwargs['model_pk'], self.model.pk)
+
+    def test_segmented_page_is_only_transcribed(self):
+        Line.objects.create(document_part=self.part, baseline=[[5, 5], [50, 5]])
+
+        tasks = self.part.task('transcribe', commit=False, **self.kwargs)
+
+        self.assertEqual([t.task for t in tasks], ['core.tasks.transcribe'])
 
 
 class OcrModelCancelTrainingTestCase(CoreFactoryTestCase):

@@ -1,5 +1,6 @@
 import json
 
+from django.conf import settings
 from django.contrib.auth.models import Group
 from django.contrib.messages import get_messages
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -48,6 +49,12 @@ class DocumentTestCase(TestCase):
         with self.assertNumQueries(19):
             resp = self.client.get(uri)
             self.assertEqual(resp.status_code, 200)
+
+    def test_create_anonymous_redirects_to_login(self):
+        uri = reverse('document-create', kwargs={'slug': self.project.slug})
+        resp = self.client.get(uri)
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(settings.LOGIN_URL, resp.url)
 
     def test_create(self):
         self.assertEqual(Document.objects.count(), 4)  # 4 created in setup
