@@ -114,8 +114,11 @@ msgid "The transcription on which to perform alignment."
 msgstr "La transcription sur laquelle effectuer l'alignement."
 
 #: apps/api/serializers.py apps/core/forms.py
-msgid "The reference text for alignment; must be a .txt file."
-msgstr "Le texte de référence pour l'alignement ; doit être un fichier .txt."
+msgid ""
+"The reference text for alignment; must be a .txt file encoded in UTF-8."
+msgstr ""
+"Le texte de référence pour l'alignement ; doit être un fichier .txt encodé en "
+"UTF-8."
 
 #: apps/api/serializers.py apps/core/forms.py
 msgid "Reuse a previously-uploaded reference text."

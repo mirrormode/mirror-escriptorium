@@ -41,6 +41,7 @@ from core.search import (
     search_content_psql_regex,
     search_content_psql_word,
 )
+from core.validators import validate_utf8, validate_witness_encoding
 from reporting.models import TaskGroup
 from users.models import User
 
@@ -799,12 +800,13 @@ class AlignForm(BootstrapFormMixin, DocumentProcessFormBase, RegionTypesFormMixi
         help_text=_("The transcription on which to perform alignment."),
     )
     witness_file = forms.FileField(
-        validators=[FileExtensionValidator(allowed_extensions=["txt"])],
+        validators=[FileExtensionValidator(allowed_extensions=["txt"]), validate_utf8],
         required=False,
-        help_text=_("The reference text for alignment; must be a .txt file."),
+        help_text=_("The reference text for alignment; must be a .txt file encoded in UTF-8."),
     )
     existing_witness = forms.ModelChoiceField(
         queryset=TextualWitness.objects.all(),
+        validators=[validate_witness_encoding],
         required=False,
         help_text=_("Reuse a previously-uploaded reference text."),
     )
@@ -898,7 +900,9 @@ class AlignForm(BootstrapFormMixin, DocumentProcessFormBase, RegionTypesFormMixi
         # ensure exactly one of the witness fields is present
         witness_file = cleaned_data.get("witness_file")
         existing_witness = cleaned_data.get("existing_witness")
-        if not witness_file and not existing_witness:
+        if self.has_error("witness_file") or self.has_error("existing_witness"):
+            pass  # the user already gets a message for the field
+        elif not witness_file and not existing_witness:
             raise forms.ValidationError(
                 _("You must supply a textual witness (reference text).")
             )

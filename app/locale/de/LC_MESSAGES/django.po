@@ -32,6 +32,20 @@ msgstr ""
 "PDF ist kein gültiges Bildformat, bitte verwenden Sie die dafür bestimmte "
 "Importfunktion."
 
+#: apps/core/validators.py
+msgid ""
+"The reference text is not encoded in UTF-8. Please convert the file to UTF-8 "
+"and upload it again."
+msgstr ""
+"Der Referenztext ist nicht in UTF-8 kodiert. Bitte konvertieren Sie die Datei "
+"nach UTF-8 und laden Sie sie erneut hoch."
+
+#: apps/core/validators.py
+msgid ""
+"The file of this reference text is missing. Please upload it again."
+msgstr ""
+"Die Datei dieses Referenztextes fehlt. Bitte laden Sie sie erneut hoch."
+
 #: apps/api/serializers.py apps/core/forms.py apps/imports/forms.py
 #: escriptorium/templates/core/document_images.html
 msgid "You don't have any disk storage left."
@@ -112,8 +126,11 @@ msgid "The transcription on which to perform alignment."
 msgstr "Die Transkription, anhand derer der Abgleich durchgeführt werden soll."
 
 #: apps/api/serializers.py apps/core/forms.py
-msgid "The reference text for alignment; must be a .txt file."
-msgstr "Der Referenztext für den Abgleich; eine .txt Datei wird erwartet."
+msgid ""
+"The reference text for alignment; must be a .txt file encoded in UTF-8."
+msgstr ""
+"Der Referenztext für den Abgleich; eine .txt-Datei in UTF-8-Kodierung wird "
+"erwartet."
 
 #: apps/api/serializers.py apps/core/forms.py
 msgid "Reuse a previously-uploaded reference text."
