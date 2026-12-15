@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import Group
 from django.contrib.messages.views import SuccessMessageMixin
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponseRedirect
 from django.urls import reverse
@@ -95,7 +95,8 @@ class AcceptInvitation(CreateView):
             return (Invitation.objects
                     .filter(workflow_state__lte=Invitation.STATE_RECEIVED)
                     .get(token=self.kwargs['token']))
-        except Invitation.DoesNotExist:
+        except (Invitation.DoesNotExist, ValidationError):
+            # ValidationError: the token in the URL is not a valid UUID
             raise Http404("No Invitation matches the given query.")
 
     def get_context_data(self, **kwargs):
@@ -182,6 +183,13 @@ class InviteView(LoginRequiredMixin, SuccessMessageMixin, TemplateView):
 class AcceptGroupInvitation(LoginRequiredMixin, DetailView):
     model = Invitation
     slug_field = 'token'
+
+    def get_object(self, queryset=None):
+        try:
+            return super().get_object(queryset)
+        except ValidationError:
+            # the token in the URL is not a valid UUID
+            raise Http404("No Invitation matches the given query.")
 
     def get_success_message(self):
         return _("You are now a member of Team {team_name}!").format(

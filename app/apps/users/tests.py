@@ -135,6 +135,15 @@ class InvitationTestCase(TestCase):
         self.assertEqual(invitation.workflow_state, Invitation.STATE_SENT)
         self.assertEqual(invitation.group, self.group)
 
+    def test_accept_malformed_token(self):
+        url = reverse('accept-invitation', kwargs={'token': 'not-a-uuid'})
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_accept_group_malformed_token(self):
+        self.client.force_login(self.invitee)
+        url = reverse('accept-group-invitation', kwargs={'slug': 'not-a-uuid'})
+        self.assertEqual(self.client.get(url).status_code, 404)
+
     @override_settings(AUTH_PASSWORD_VALIDATORS=[])
     def test_accept(self):
         invitation = Invitation.objects.create(
