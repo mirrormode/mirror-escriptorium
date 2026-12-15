@@ -59,6 +59,15 @@ def safe_xml_parser():
                            huge_tree=False)
 
 
+def custom_structure_type(custom):
+    """The type in a PAGE 'custom' attribute, e.g. 'heading' in
+    'readingOrder {index:0;} structure {type:heading;}'.
+    Stops at the first ';' or '}': a greedy match took the rest of the
+    attribute and overflowed the 128 characters of a type name (#959)."""
+    match = re.search(r'structure\s?{[^}]*?type:\s?([^;}]+)', custom)
+    return match and match.group(1).strip() or None
+
+
 class DiskQuotaReachedError(Exception):
     pass
 
@@ -1011,9 +1020,7 @@ The PAGE file should contain an attribute imageFilename in Page tag for matching
         if not type_:
             custom = blockTag.get("custom")
             if custom:
-                match = re.search(r'structure\s?{.*?type:\s?(.+);', custom)
-                if match:
-                    type_ = match.groups()[0]
+                type_ = custom_structure_type(custom)
 
         if type_:
             typo, created = get_or_create_doc_type(self.document, BlockType, type_)
@@ -1049,9 +1056,7 @@ The PAGE file should contain an attribute imageFilename in Page tag for matching
         if not type_:
             custom = lineTag.get("custom")
             if custom:
-                match = re.search(r'structure\s?{.*?type:\s?(.+);', custom)
-                if match:
-                    type_ = match.groups()[0]
+                type_ = custom_structure_type(custom)
 
         if type_:
             typo, created = get_or_create_doc_type(self.document, LineType, type_)
