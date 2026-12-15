@@ -2106,6 +2106,11 @@ class PkScopingTestCase(CoreFactoryTestCase):
         self.other_lt.refresh_from_db()
         self.assertEqual(self.other_lt.content, 'other content')
 
+    def test_lt_bulk_update_rejects_lines_without_pk(self):
+        for payload in ({'lines': [{'content': 'no pk'}]}, {'lines': 'nope'}, {}):
+            resp = self.call('api:linetranscription-bulk-update', payload, 'put')
+            self.assertEqual(resp.status_code, 400, resp.content)
+
     def test_lt_bulk_delete_is_scoped_to_the_part(self):
         line = Line.objects.create(document_part=self.mine, baseline=[[0, 0], [10, 10]])
         mine = line.transcriptions.create(
