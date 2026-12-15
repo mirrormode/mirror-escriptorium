@@ -1160,7 +1160,7 @@ def align(
             })
             reports = part.reports.filter(method="core.tasks.align")
             if reports.exists():
-                reports.last().cancel(None)
+                reports.last().error(str(e))
 
         DocumentPart.objects.bulk_update(parts, ["workflow_state"])
         logger.exception(e)
