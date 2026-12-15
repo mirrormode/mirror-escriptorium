@@ -308,15 +308,18 @@
                         id="trans-input-container"
                         ref="transInputContainer"
                     >
+                        <!-- no v-model: with it every rendering of the modal (zoom, new mask,
+                             ...) would replace unsaved text with the stored one, see the
+                             localTranscription watcher -->
                         <input
                             v-if="mainTextDirection != 'ttb'"
                             id="trans-input"
                             ref="transInput"
-                            v-model.lazy="localTranscription"
                             name="content"
                             class="form-control mb-2 display-virtual-keyboard"
                             autocomplete="off"
                             autofocus
+                            @change="localTranscription = $event.target.value"
                             @keyup.down="editLine('next')"
                             @keyup.up="editLine('previous')"
                             @keyup.enter="editLine('next')"
@@ -758,7 +761,14 @@ export default Vue.extend({
         },
     },
     watch: {
-        line() {
+        line(line, oldLine) {
+            if (line && oldLine && line.pk === oldLine.pk) {
+                // still the same line: the store replaces its lines when a text
+                // is saved, which must not reset the view or abort a drag
+                this.reframeUnlessDragging();
+                return;
+            }
+            this.showStoredText();
             this.resetZoom();
             this.cancelBaselineDrag();
             this.cancelCutDrag();
@@ -773,12 +783,10 @@ export default Vue.extend({
             // edit); reframe the preview and redraw the overlay. The `line`
             // watcher does not fire here because the line reference is stable.
             if (!this.line || this.lineChanged) return;
-            if (this.isOverlayDragging()) {
-                // do not move the image under the pointer
-                this.reframePending = true;
-            } else {
-                this.reframe();
-            }
+            this.reframeUnlessDragging();
+        },
+        localTranscription() {
+            this.showStoredText();
         },
         enabledVKs() {
             this.isVKEnabled = this.enabledVKs.indexOf(this.documentId) != -1 || false;
@@ -834,6 +842,7 @@ export default Vue.extend({
             $(this.$refs.transModal).resizable();
         }
         window.addEventListener("resize", this.onWindowResize);
+        this.showStoredText();
         this.computeStyles();
         let modele = this;
 
@@ -1165,6 +1174,23 @@ export default Vue.extend({
 
         isOverlayDragging() {
             return this.dragPointIndex !== null || !!this.cutDrag;
+        },
+
+        // writes the stored text of the line to the input field
+        showStoredText() {
+            const input = this.$refs.transInput;
+            // the hidden input for vertical text uses v-model
+            if (!this.line || !input || this.mainTextDirection == "ttb") return;
+            if (input.value !== this.localTranscription) input.value = this.localTranscription;
+        },
+
+        reframeUnlessDragging() {
+            if (this.isOverlayDragging()) {
+                // do not move the image under the pointer
+                this.reframePending = true;
+            } else {
+                this.reframe();
+            }
         },
 
         reframeIfPending() {
