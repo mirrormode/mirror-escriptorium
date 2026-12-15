@@ -353,13 +353,9 @@ class FrontendFeedback(Callback):
     def on_train_epoch_end(self, trainer, pl_module) -> None:
         self.es_model.refresh_from_db()
         self.es_model.training_epoch = trainer.current_epoch
-        # metric key varies by model type
-        val_metric = float(
-            trainer.logged_metrics.get('val_accuracy')
-            or trainer.logged_metrics.get('val_mean_iu')
-            or trainer.logged_metrics.get('val_metric')
-            or 0.0
-        )
+        # the metric which selects the best epoch (see make_checkpoint_callback):
+        # character accuracy for recognition, mean IoU or mAP for segmentation
+        val_metric = float(trainer.logged_metrics.get('val_metric') or 0.0)
         if val_metric > self.best_metric:
             self.best_metric = val_metric
         logger.info(f'Epoch {trainer.current_epoch} finished.')
