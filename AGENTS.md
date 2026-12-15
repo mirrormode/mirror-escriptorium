@@ -69,6 +69,10 @@ run eagerly). End-to-end tests: `e2e/run.sh`, see `e2e/README.md`.
 - **No new external library or component unless needed.** Use the standard
   library, Django/DRF, and the packages and Vue components already in the
   project first. A new dependency must be justified in the MR.
+- **Ask when the specification is unclear or doesn't fit the code.** If the
+  request is ambiguous, or diverges from the actual architecture (models,
+  permissions, task queues, API), stop and ask the user to confirm before
+  writing code. Don't guess, and don't bend the architecture to fit the spec.
 - **Small, focused changes.** One merge request, one concern. Don't reformat,
   rename or "clean up" code you aren't otherwise changing: it hides the real
   diff and causes conflicts.
@@ -81,8 +85,6 @@ run eagerly). End-to-end tests: `e2e/run.sh`, see `e2e/README.md`.
   loosened assertions or lint excludes without a written reason.
 - **Leave the tree clean**: no debug prints, `breakpoint()`, commented-out
   code, stray files, or TODOs without an issue.
-- If something is unclear (expected behaviour, a design choice), ask in the
-  issue or MR instead of guessing.
 
 ## Python / Django
 
@@ -161,8 +163,13 @@ run eagerly). End-to-end tests: `e2e/run.sh`, see `e2e/README.md`.
   then a body explaining **why** when it isn't obvious. One logical change per
   commit.
 - The MR description says what changed, why, how it was tested, and links
-  the issue (`Closes #123`). Mention migrations, new settings or anything an
-  instance admin must do when upgrading.
+  the issue (`Closes #123`).
+- **Always flag what impacts a production instance** in a dedicated section
+  of the MR description (e.g. `## Upgrade notes`): database migrations
+  (and how long they may take on a large database), new or changed
+  environment variables (`variables.env`), new services, queues or
+  dependencies, data to reindex or regenerate, and any manual step for the
+  instance admin. Write "None" when there is nothing.
 - Don't commit local files: `variables.env`, `docker-compose.override.yml`,
   `local_settings.py`, media, logs, caches.
 - CI (`.gitlab-ci.yml`) must pass: lint, Django tests, Jest, front build and
