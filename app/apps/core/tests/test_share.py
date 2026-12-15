@@ -213,3 +213,30 @@ class SharedDocumentRightsTestCase(CoreFactoryTestCase):
             with self.subTest(who=who):
                 self.client.force_login(user)
                 self.assertEqual(self.client.get(self.doc_uri()).status_code, 404)
+
+
+class LeaveProjectTestCase(CoreFactoryTestCase):
+    """A user removes a shared project from the own list of projects."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = self.factory.make_project(name='shared')
+        self.user = self.factory.make_user()
+        self.other = self.factory.make_user()
+        self.project.shared_with_users.add(self.user, self.other)
+        self.user.legacy_mode = True  # only the legacy interface has the button
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def test_leave_project(self):
+        url = reverse('delete-project-share')
+        self.assertContains(self.client.get(reverse('projects-list')), f'action="{url}"')
+        response = self.client.post(url, {'project': self.project.pk})
+        self.assertRedirects(response, reverse('projects-list'))
+        self.assertEqual(list(self.project.shared_with_users.all()), [self.other])
+
+    def test_project_named_like_the_url(self):
+        project = self.factory.make_project(name='delete_share', owner=self.user)
+        self.assertEqual(project.slug, 'delete_share')
+        response = self.client.get(reverse('project-dashboard', kwargs={'slug': project.slug}))
+        self.assertEqual(response.status_code, 200)
