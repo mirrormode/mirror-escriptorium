@@ -49,6 +49,7 @@ from core.models import (
 )
 from core.permissions import user_can_train
 from core.tasks import _chunks, segment, segtrain, train, transcribe
+from core.validators import validate_utf8, validate_witness_encoding
 from imports.forms import FileImportError, clean_import_uri, clean_upload_file
 from imports.models import DocumentImport
 from imports.tasks import document_import
@@ -1293,6 +1294,10 @@ class TextualWitnessSerializer(serializers.ModelSerializer):
         model = TextualWitness
         fields = ('name', 'pk', 'file', 'owner')
 
+    def validate_file(self, file):
+        validate_utf8(file)
+        return file
+
 
 class TrainSerializer(ProcessSerializerMixin, serializers.Serializer):
     PROCESS_NAME = 'recognition training'
@@ -1449,12 +1454,13 @@ class AlignSerializer(ProcessSerializerMixin, serializers.Serializer):
         help_text=_("The transcription on which to perform alignment."),
     )
     witness_file = serializers.FileField(
-        # validators=[FileExtensionValidator(allowed_extensions=["txt"])],
+        validators=[validate_utf8],
         required=False,
-        help_text=_("The reference text for alignment; must be a .txt file."),
+        help_text=_("The reference text for alignment; must be a .txt file encoded in UTF-8."),
     )
     existing_witness = serializers.PrimaryKeyRelatedField(
         queryset=TextualWitness.objects.all(),
+        validators=[validate_witness_encoding],
         required=False,
         help_text=_("Reuse a previously-uploaded reference text."),
     )

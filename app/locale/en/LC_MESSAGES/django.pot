@@ -28,6 +28,17 @@ msgstr ""
 msgid "PDF is not a valid image, please use the dedicated Import function."
 msgstr ""
 
+#: apps/core/validators.py
+msgid ""
+"The reference text is not encoded in UTF-8. Please convert the file to UTF-8 "
+"and upload it again."
+msgstr ""
+
+#: apps/core/validators.py
+msgid ""
+"The file of this reference text is missing. Please upload it again."
+msgstr ""
+
 #: apps/api/serializers.py apps/core/forms.py apps/imports/forms.py
 #: escriptorium/templates/core/document_images.html
 msgid "You don't have any disk storage left."
@@ -177,7 +188,8 @@ msgid "The transcription on which to perform alignment."
 msgstr ""
 
 #: apps/core/forms.py
-msgid "The reference text for alignment; must be a .txt file."
+msgid ""
+"The reference text for alignment; must be a .txt file encoded in UTF-8."
 msgstr ""
 
 #: apps/core/forms.py
