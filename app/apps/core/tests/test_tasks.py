@@ -7,13 +7,20 @@ from django.contrib.auth.models import Permission
 from django.urls import reverse
 
 from core.models import Document, OcrModel
-from core.tasks import align, detect_model_architecture, qualify_model, train
+from core.tasks import (
+    FrontendFeedback,
+    align,
+    detect_model_architecture,
+    qualify_model,
+    train,
+)
 from core.tests.factory import CoreFactoryTestCase
 
 # DO NOT REMOVE THIS IMPORT, it will break a lot of tests
 # It is used to trigger Celery signals when running tests
 from reporting.tasks import end_task_reporting  # noqa F401
 from reporting.tasks import start_task_reporting  # noqa F401
+from versioning.models import NoChangeException
 
 
 class TasksTestCase(CoreFactoryTestCase):
@@ -268,3 +275,18 @@ class QualifyModelTestCase(CoreFactoryTestCase):
     def test_qualify_model_missing_model_does_not_raise(self):
         # should silently no-op when the OcrModel no longer exists
         qualify_model.delay(999999999)
+
+
+class FrontendFeedbackTestCase(CoreFactoryTestCase):
+    def test_epoch_without_change_does_not_crash_training(self):
+        model = self.factory.make_model(self.factory.make_document())
+        feedback = FrontendFeedback(model, os.path.join(settings.MEDIA_ROOT, 'models'), room_pk=1)
+        trainer = type('Trainer', (), {'current_epoch': 3, 'logged_metrics': {'val_accuracy': 0.5}})()
+
+        with patch.object(OcrModel, 'new_version', side_effect=NoChangeException), \
+                patch('core.tasks.send_event') as send_event:
+            feedback.on_train_epoch_end(trainer, None)
+
+        model.refresh_from_db()
+        self.assertEqual(model.training_epoch, 3)
+        send_event.assert_called_once()
