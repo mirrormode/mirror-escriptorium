@@ -44,8 +44,8 @@
     </td>
     <td>
       <i class="training-ongoing fas fa-subway blink {% if not model.training %}hide{% endif %}" title="{% trans "Is currently training" %}"></i>
-      <span class="training-done text-success {% if model.training %}hide{% endif %}" title="{% trans "Is done training" %}">✓</span>
-      <span class="training-error text-danger hide">X</span>
+      <span class="training-done text-success {% if model.training or not model.file %}hide{% endif %}" title="{% trans "Is done training" %}">✓</span>
+      <span class="training-error text-danger {% if model.training or model.file %}hide{% endif %}">X</span>
       <span title="{% trans "Gathering data" %}" class="training-gathering progress hide">
         <span class="progress-bar" role="progressbar"></span>
       </span>

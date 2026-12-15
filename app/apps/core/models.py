@@ -2215,6 +2215,10 @@ class OcrModelQuerySet(models.QuerySet):
             | Q(ocr_model_rights__group__user=user)
         ).distinct()  # prevent duplicates when model is shared with groups with multiple users
 
+    def with_file(self):
+        """A new model has no file until its training was completed."""
+        return self.exclude(file='').exclude(file__isnull=True)
+
 
 class OcrModel(ExportModelOperationsMixin("OcrModel"), Versioned, models.Model):
     name = models.CharField(max_length=256)

@@ -723,6 +723,7 @@ class DocumentViewSet(ModelViewSet):
         try:
             model = (OcrModel.objects
                      .for_user_read(request.user)
+                     .with_file()
                      .get(pk=request.data['model']))
         except (OcrModel.DoesNotExist, ValueError, TypeError):
             return Response({'error': "Invalid model."},
