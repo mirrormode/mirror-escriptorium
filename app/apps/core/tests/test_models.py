@@ -9,12 +9,13 @@ from unittest.mock import patch
 
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from easy_thumbnails.files import get_thumbnailer
 from easy_thumbnails.models import Thumbnail
 from PIL import Image
 
-from core.models import LineTranscription, OcrModel, Transcription
+from core.models import DocumentPart, LineTranscription, OcrModel, Transcription
 from core.tests.factory import CoreFactoryTestCase, CoreFactoryTransactionTestCase
 from reporting.models import TaskReport
 
@@ -642,6 +643,30 @@ class DocumentPartTestCase(CoreFactoryTransactionTestCase):
         finally:
             # clean up tempfile
             os.remove(filepath)
+
+
+class DocumentPartRotateTestCase(CoreFactoryTestCase):
+    def test_rotate_keeps_a_long_name_within_max_length(self):
+        max_length = DocumentPart._meta.get_field('image').max_length
+        with self.factory.make_asset_file() as img:
+            # the storage truncates the uploaded name to exactly max_length
+            part = self.factory.make_part(image=SimpleUploadedFile(
+                name='a' * 150 + '.png', content=img.read(), content_type='image/png'))
+        self.assertEqual(len(part.image.name), max_length)
+
+        with patch('core.models.generate_part_thumbnails'):
+            part.rotate(90)
+        part.refresh_from_db()
+        self.assertLessEqual(len(part.image.name), max_length)
+        self.assertTrue(part.image.name.endswith('_rot90.png'), part.image.name)
+        self.assertTrue(os.path.exists(part.image.path))
+
+        # rotating again replaces the suffix
+        with patch('core.models.generate_part_thumbnails'):
+            part.rotate(90)
+        part.refresh_from_db()
+        self.assertTrue(part.image.name.endswith('_rot180.png'), part.image.name)
+        self.assertLessEqual(len(part.image.name), max_length)
 
 
 class OcrModelCancelTrainingTestCase(CoreFactoryTestCase):

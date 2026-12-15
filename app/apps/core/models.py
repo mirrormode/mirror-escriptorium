@@ -1791,11 +1791,19 @@ class DocumentPart(ExportModelOperationsMixin("DocumentPart"), CascadeUpdate, Or
             new_center = (rim.width / 2, rim.height / 2)
             offset = (center[0] - new_center[0], center[1] - new_center[1])
 
+            new_name = update_name(self.image.name)
+            # the '_rotNN' suffix can push the name past the field's max_length (#1140)
+            max_length = self._meta.get_field("image").max_length
+            if len(new_name) > max_length:
+                root, ext = os.path.splitext(new_name)
+                suffix = re.search(r"_rot\d+$", root).group(0)
+                root = root[: len(root) - len(suffix)]
+                new_name = root[: max_length - len(suffix) - len(ext)] + suffix + ext
             # Note: self.image.file.name (full path) != self.image.name (relative path)
-            rim.save(update_name(self.image.file.name))
+            rim.save(self.image.storage.path(new_name))
             rim.close()
             # save the updated file name in db
-            self.image = update_name(self.image.name)
+            self.image = new_name
 
         self.save()
 
