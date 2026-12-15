@@ -139,11 +139,6 @@ class InvitationTestCase(TestCase):
         url = reverse('accept-invitation', kwargs={'token': 'not-a-uuid'})
         self.assertEqual(self.client.get(url).status_code, 404)
 
-    def test_accept_group_malformed_token(self):
-        self.client.force_login(self.invitee)
-        url = reverse('accept-group-invitation', kwargs={'slug': 'not-a-uuid'})
-        self.assertEqual(self.client.get(url).status_code, 404)
-
     @override_settings(AUTH_PASSWORD_VALIDATORS=[])
     def test_accept(self):
         invitation = Invitation.objects.create(
@@ -229,6 +224,11 @@ class TeamTestCase(TestCase):
         self.group = Group.objects.create(name='testgroup')
         self.group.user_set.add(self.owner)
         GroupOwner.objects.create(group=self.group, owner=self.owner)
+
+    def test_accept_group_malformed_token(self):
+        self.client.force_login(self.invitee)
+        url = reverse('accept-group-invitation', kwargs={'slug': 'not-a-uuid'})
+        self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_accept(self):
         invitation = Invitation.objects.create(
