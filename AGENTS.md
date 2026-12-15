@@ -56,8 +56,19 @@ Run a single Django test: `python manage.py test core.tests.test_models.Document
 `manage.py test` loads `escriptorium/test_settings.py` by itself (Celery tasks
 run eagerly). End-to-end tests: `e2e/run.sh`, see `e2e/README.md`.
 
-## Ground rules
+## General guidelines
 
+- **Clear commit messages.** The summary line says what changed in plain
+  words; the body says why. No vague messages (`fix`, `update`, `wip`).
+- **Limit database changes.** Don't add or alter models, fields or
+  migrations unless the feature or fix really needs it, and explain why in
+  the MR. Prefer solving the problem with the existing schema.
+- **Don't be verbose.** Write the least code that does the job clearly: no
+  speculative abstractions, no unused options, no comments restating the
+  code. Keep docstrings, MR descriptions and commit messages short.
+- **No new external library or component unless needed.** Use the standard
+  library, Django/DRF, and the packages and Vue components already in the
+  project first. A new dependency must be justified in the MR.
 - **Small, focused changes.** One merge request, one concern. Don't reformat,
   rename or "clean up" code you aren't otherwise changing: it hides the real
   diff and causes conflicts.
@@ -84,7 +95,8 @@ run eagerly). End-to-end tests: `e2e/run.sh`, see `e2e/README.md`.
   primary key alone in a view or API endpoint; use
   `get_object_or_404(<scoped queryset>, pk=pk)`. Add a test that another user
   gets 403/404.
-- **Migrations**: one migration per model change, generated with
+- **Migrations**: only when a schema change is justified (see above); one
+  migration per model change, generated with
   `makemigrations` and committed with it. Never edit or delete a migration
   that is already on `develop`; add a new one. Data migrations must work on
   large databases (batch, avoid loading whole tables into memory) and define
