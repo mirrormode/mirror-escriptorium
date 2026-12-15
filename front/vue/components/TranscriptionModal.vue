@@ -118,6 +118,30 @@
                                 <KeyboardIcon />
                             </template>
                         </ToggleButton>
+                        <ToggleButton
+                            class="escr-baseline-toggle"
+                            size="small"
+                            aria-label="Edit baseline"
+                            :disabled="!line.baseline"
+                            :checked="isBaselineEditEnabled"
+                            :on-change="toggleBaselineEdit"
+                        >
+                            <template #button-icon>
+                                <PencilIcon />
+                            </template>
+                        </ToggleButton>
+                        <ToggleButton
+                            class="escr-cut-toggle"
+                            size="small"
+                            aria-label="Cut baseline"
+                            :disabled="!isBaselineEditEnabled || !line.baseline"
+                            :checked="isCutMode"
+                            :on-change="toggleCutMode"
+                        >
+                            <template #button-icon>
+                                <ScissorsIcon />
+                            </template>
+                        </ToggleButton>
                     </div>
                     <div class="new-section with-separator escr-line-zoom-tools">
                         <VDropdown
@@ -208,6 +232,63 @@
                                     />
                                 </svg>
                             </div>
+                            <!-- Baseline editing overlay: drawn in image-pixel coordinates,
+                                 the <g> transform mirrors the <img> transform set in
+                                 computeImgStyles (see baselineView); it zooms and pans
+                                 with the excerpt -->
+                            <svg
+                                v-show="isBaselineEditEnabled && line.baseline"
+                                class="baseline-editor-overlay"
+                                :class="{ 'cut-mode': isCutMode }"
+                                :width="baselineOverlayBox.width"
+                                :height="baselineOverlayBox.height"
+                                :viewBox="baselineOverlayViewBox"
+                                @mousedown="onOverlayMouseDown"
+                            >
+                                <g :transform="baselineOverlayTransform">
+                                    <polygon
+                                        v-if="line.mask"
+                                        :points="pointsToString(line.mask)"
+                                        fill="none"
+                                        stroke="yellow"
+                                        stroke-width="2"
+                                        vector-effect="non-scaling-stroke"
+                                    />
+                                    <polyline
+                                        :points="pointsToString(activeBaseline)"
+                                        fill="none"
+                                        stroke="blue"
+                                        stroke-width="2"
+                                        vector-effect="non-scaling-stroke"
+                                    />
+                                    <circle
+                                        v-for="(pt, idx) in activeBaseline"
+                                        v-show="!isCutMode"
+                                        :key="'bl-pt-' + idx"
+                                        :cx="pt[0]"
+                                        :cy="pt[1]"
+                                        :r="pointRadius"
+                                        fill="blue"
+                                        stroke="white"
+                                        stroke-width="2"
+                                        vector-effect="non-scaling-stroke"
+                                        class="baseline-point"
+                                        :class="{ 'dragging': dragPointIndex === idx }"
+                                    />
+                                    <!-- selection rectangle while dragging in cut mode -->
+                                    <rect
+                                        v-if="cutRect"
+                                        :x="cutRect.x"
+                                        :y="cutRect.y"
+                                        :width="cutRect.width"
+                                        :height="cutRect.height"
+                                        fill="rgba(255, 0, 0, 0.1)"
+                                        stroke="red"
+                                        stroke-width="1"
+                                        vector-effect="non-scaling-stroke"
+                                    />
+                                </g>
+                            </svg>
                         </div>
                         <div
                             v-if="!legacyModeEnabled && mainTextDirection != 'ttb'"
@@ -227,15 +308,18 @@
                         id="trans-input-container"
                         ref="transInputContainer"
                     >
+                        <!-- no v-model: with it every rendering of the modal (zoom, new mask,
+                             ...) would replace unsaved text with the stored one, see the
+                             localTranscription watcher -->
                         <input
                             v-if="mainTextDirection != 'ttb'"
                             id="trans-input"
                             ref="transInput"
-                            v-model.lazy="localTranscription"
                             name="content"
                             class="form-control mb-2 display-virtual-keyboard"
                             autocomplete="off"
                             autofocus
+                            @change="localTranscription = $event.target.value"
                             @keyup.down="editLine('next')"
                             @keyup.up="editLine('previous')"
                             @keyup.enter="editLine('next')"
@@ -471,7 +555,7 @@
 </template>
 
 <script>
-import { mapState } from "vuex";
+import { mapActions, mapState } from "vuex";
 import ArrowCircleLeftIcon from "./Icons/ArrowCircleLeftIcon/ArrowCircleLeftIcon.vue";
 import ArrowCircleRightIcon from "./Icons/ArrowCircleRightIcon/ArrowCircleRightIcon.vue";
 import EscrButton from "./Button/Button.vue";
@@ -479,6 +563,8 @@ import KeyboardIcon from "./Icons/KeyboardIcon/KeyboardIcon.vue";
 import LineVersion from "./LineVersion.vue";
 import HelpVersions from "./HelpVersions.vue";
 import HelpCompareTranscriptions from "./HelpCompareTranscriptions.vue";
+import PencilIcon from "./Icons/PencilIcon/PencilIcon.vue";
+import ScissorsIcon from "./Icons/ScissorsIcon/ScissorsIcon.vue";
 import ToggleButton from "./ToggleButton/ToggleButton.vue";
 import TranscriptionSelector from "./TranscriptionSelector/TranscriptionSelector.vue";
 import DragVerticalIcon from "./Icons/DragVerticalIcon/DragVerticalIcon.vue";
@@ -499,6 +585,8 @@ export default Vue.extend({
         LineVersion,
         HelpVersions,
         HelpCompareTranscriptions,
+        PencilIcon,
+        ScissorsIcon,
         ToggleButton,
         TranscriptionSelector,
         VDropdown,
@@ -521,6 +609,20 @@ export default Vue.extend({
             isVKEnabled: false,
             zoom: {scale: 1, x: 0, y: 0},
             boxHeight: this.loadBoxHeight(),
+            isBaselineEditEnabled: false,
+            // cut mode of the baseline overlay: a click on the baseline cuts it
+            isCutMode: false,
+            // view transform of the line preview image, set by computeImgStyles:
+            // left/top/angle mirror the <img> transform, ratio is the display scale
+            baselineView: null,
+            // baseline (in image coordinates) while a point is being dragged
+            baselineDraft: null,
+            dragPointIndex: null,
+            dragOffset: null,
+            // {pk, baseline} of a save which the store does not reflect yet
+            pendingBaseline: null,
+            // cut-mode selection while dragging, in image coordinates
+            cutDrag: null,
         }
     },
     computed: {
@@ -531,7 +633,6 @@ export default Vue.extend({
             documentId: (state) => state.document.id,
             enabledVKs: (state) => state.document.enabledVKs,
             image: (state) => state.parts.image,
-            line: (state) => state.lines.editedLine,
             mainTextDirection: (state) => state.document.mainTextDirection,
             readDirection: (state) => state.document.readDirection,
             selectedTranscription: (state) => state.transcriptions.selectedTranscription,
@@ -558,6 +659,17 @@ export default Vue.extend({
             return {
                 transform: `translate(${this.zoom.x}px, ${this.zoom.y}px) scale(${this.zoom.scale})`,
             };
+        },
+        line() {
+            const lines = this.$store.state.lines;
+            const edited = lines.editedLine;
+            if (!edited) return edited;
+            // Resolve the line from the store's live list rather than relying on
+            // the `editedLine` reference: some entry points (Elements panel)
+            // dispatch a shallow copy, and the lines/update mutation updates the
+            // list entry in place, so the copy would never see e.g. a
+            // recalculated mask.
+            return lines.all.find((l) => l.pk == edited.pk) || edited;
         },
         momentDate() {
             return moment.tz(this.line.currentTrans.version_updated_at, this.timeZone);
@@ -600,11 +712,81 @@ export default Vue.extend({
                 }
             }
         },
+        currentBaseline() {
+            // the line's baseline, including a save which is still in flight:
+            // the store only gets the new baseline when the server has answered
+            const line = this.line;
+            if (!line) return null;
+            const pending = this.pendingBaseline;
+            return pending && pending.pk === line.pk ? pending.baseline : line.baseline;
+        },
+        activeBaseline() {
+            return this.baselineDraft || this.currentBaseline || [];
+        },
+        baselineOverlayBox() {
+            const view = this.baselineView;
+            if (!view || !this.image || !this.image.size) return { width: 0, height: 0 };
+            return {
+                width: this.image.size[0] * view.ratio,
+                height: this.image.size[1] * view.ratio,
+            };
+        },
+        baselineOverlayViewBox() {
+            if (!this.image || !this.image.size) return "0 0 100 100";
+            return `0 0 ${this.image.size[0]} ${this.image.size[1]}`;
+        },
+        baselineOverlayTransform() {
+            const view = this.baselineView;
+            if (!view || !this.image || !this.image.size) return "";
+            const [imgW, imgH] = this.image.size;
+            // the <img> transform (translate + rotate about the image center, in
+            // display pixels) expressed in image-pixel units, hence the /ratio
+            return `translate(${view.left / view.ratio} ${view.top / view.ratio})`
+                + ` rotate(${view.angle}, ${imgW / 2}, ${imgH / 2})`;
+        },
+        pointRadius() {
+            // 6 screen pixels, whatever the display scale and the zoom
+            const view = this.baselineView;
+            return 6 / ((view ? view.ratio : 1) * this.zoom.scale);
+        },
+        cutRect() {
+            const d = this.cutDrag;
+            if (!d) return null;
+            return {
+                x: Math.min(d.x1, d.x2),
+                y: Math.min(d.y1, d.y2),
+                width: Math.abs(d.x2 - d.x1),
+                height: Math.abs(d.y2 - d.y1),
+            };
+        },
     },
     watch: {
-        line() {
+        line(line, oldLine) {
+            if (line && oldLine && line.pk === oldLine.pk) {
+                // still the same line: the store replaces its lines when a text
+                // is saved, which must not reset the view or abort a drag
+                this.reframeUnlessDragging();
+                return;
+            }
+            this.showStoredText();
             this.resetZoom();
+            this.cancelBaselineDrag();
+            this.cancelCutDrag();
             this.computeStyles();
+            // the mask watcher fires for the new line, too: nothing left to do
+            this.reframePending = false;
+            this.lineChanged = true;
+            this.$nextTick(() => { this.lineChanged = false; });
+        },
+        "line.mask"() {
+            // The mask was recalculated in the store (e.g. after a baseline
+            // edit); reframe the preview and redraw the overlay. The `line`
+            // watcher does not fire here because the line reference is stable.
+            if (!this.line || this.lineChanged) return;
+            this.reframeUnlessDragging();
+        },
+        localTranscription() {
+            this.showStoredText();
         },
         enabledVKs() {
             this.isVKEnabled = this.enabledVKs.indexOf(this.documentId) != -1 || false;
@@ -638,6 +820,8 @@ export default Vue.extend({
         $(this.$refs.transModal).modal("hide");
     },
     destroyed() {
+        this.cancelBaselineDrag();
+        this.cancelCutDrag();
         // unbind all events to avoid duplicating them
         $(document).off("hide.bs.modal");
         $(document).off("show.bs.modal");
@@ -658,6 +842,7 @@ export default Vue.extend({
             $(this.$refs.transModal).resizable();
         }
         window.addEventListener("resize", this.onWindowResize);
+        this.showStoredText();
         this.computeStyles();
         let modele = this;
 
@@ -787,8 +972,411 @@ export default Vue.extend({
             window.removeEventListener("mouseup", this.onExcerptMouseUp);
         },
 
+        ...mapActions("alerts", ["add"]),
+
         close() {
             $(this.$refs.transModal).modal("hide");
+        },
+
+        toggleBaselineEdit(event) {
+            this.isBaselineEditEnabled = event.target.checked;
+            if (!this.isBaselineEditEnabled) {
+                this.isCutMode = false;
+                this.cancelCutDrag();
+            }
+        },
+
+        toggleCutMode(event) {
+            this.isCutMode = event.target.checked;
+        },
+
+        onOverlayMouseDown(event) {
+            if (this.isCutMode) {
+                this.startCutDrag(event);
+            } else {
+                this.startBaselineDrag(event);
+            }
+        },
+
+        startCutDrag(event) {
+            if (event.button !== 0 || !this.baselineView) return;
+            if (!this.line || !this.line.baseline) return;
+            const pos = this.eventToImageCoords(event);
+            if (!pos) return;
+            this.cutDrag = { x1: pos.x, y1: pos.y, x2: pos.x, y2: pos.y };
+            document.addEventListener("mousemove", this.onCutDragMove);
+            document.addEventListener("mouseup", this.onCutDragEnd);
+            event.preventDefault();
+            // do not pan the excerpt while dragging the selection rectangle
+            event.stopPropagation();
+        },
+
+        onCutDragMove(event) {
+            if (!this.cutDrag) return;
+            const pos = this.eventToImageCoords(event);
+            if (!pos) return;
+            this.cutDrag.x2 = pos.x;
+            this.cutDrag.y2 = pos.y;
+        },
+
+        onCutDragEnd() {
+            const drag = this.cutDrag;
+            this.cancelCutDrag();
+            this.reframeIfPending();
+            if (!drag || !this.baselineView) return;
+            // a plain click without a real drag does nothing
+            const screenScale = this.baselineView.ratio * this.zoom.scale;
+            if (Math.hypot(drag.x2 - drag.x1, drag.y2 - drag.y1) * screenScale < 5)
+                return;
+            this.performCut(drag);
+        },
+
+        cancelCutDrag() {
+            document.removeEventListener("mousemove", this.onCutDragMove);
+            document.removeEventListener("mouseup", this.onCutDragEnd);
+            this.cutDrag = null;
+        },
+
+        pointInRect(p, rect) {
+            return p[0] >= rect.x1 && p[0] <= rect.x2
+                && p[1] >= rect.y1 && p[1] <= rect.y2;
+        },
+
+        // all points where segment p-q crosses the rectangle boundary,
+        // ordered along the segment (0, 1, or 2). A straight segment that
+        // merely passes through the box has both endpoints outside, so this
+        // catches crossings the endpoint test would miss.
+        segmentRectCrossings(p, q, rect) {
+            const dx = q[0] - p[0];
+            const dy = q[1] - p[1];
+            const ts = [];
+            if (dx !== 0) {
+                for (const x of [rect.x1, rect.x2]) {
+                    const t = (x - p[0]) / dx;
+                    if (t >= 0 && t <= 1) {
+                        const y = p[1] + t * dy;
+                        if (y >= rect.y1 && y <= rect.y2) ts.push(t);
+                    }
+                }
+            }
+            if (dy !== 0) {
+                for (const y of [rect.y1, rect.y2]) {
+                    const t = (y - p[1]) / dy;
+                    if (t >= 0 && t <= 1) {
+                        const x = p[0] + t * dx;
+                        if (x >= rect.x1 && x <= rect.x2) ts.push(t);
+                    }
+                }
+            }
+            ts.sort((a, b) => a - b);
+            const result = [];
+            for (const t of ts) {
+                // drop duplicates from hitting a rectangle corner
+                if (result.length && Math.abs(t - result[result.length - 1].t) < 1e-6)
+                    continue;
+                result.push({
+                    t,
+                    point: [Math.round(p[0] + t * dx), Math.round(p[1] + t * dy)],
+                });
+            }
+            return result;
+        },
+
+        // points where the baseline crosses the selection rectangle boundary,
+        // ordered along the baseline
+        baselineCrossings(baseline, rect) {
+            const crossings = [];
+            for (let i = 0; i < baseline.length - 1; i++) {
+                for (const c of this.segmentRectCrossings(baseline[i], baseline[i + 1], rect)) {
+                    crossings.push({ index: i, point: c.point });
+                }
+            }
+            return crossings;
+        },
+
+        removeConsecutiveDuplicates(points) {
+            return points.filter((pt, i) =>
+                i === 0 || pt[0] !== points[i - 1][0] || pt[1] !== points[i - 1][1]);
+        },
+
+        // cuts the baseline with the dragged selection rectangle: the part of
+        // the baseline inside the rectangle is removed. If that removes the
+        // middle of the line, it splits - this line keeps the left part, the
+        // right part becomes a new line with an empty transcription (same
+        // semantics as the segmentation canvas cut tool)
+        performCut(drag) {
+            const baseline = this.currentBaseline;
+            if (!baseline || baseline.length < 2) return;
+            const rect = {
+                x1: Math.min(drag.x1, drag.x2),
+                y1: Math.min(drag.y1, drag.y2),
+                x2: Math.max(drag.x1, drag.x2),
+                y2: Math.max(drag.y1, drag.y2),
+            };
+            const crossings = this.baselineCrossings(baseline, rect);
+            if (!crossings.length) return;
+            const first = crossings[0];
+            const last = crossings[crossings.length - 1];
+            let before = this.removeConsecutiveDuplicates(
+                [...baseline.slice(0, first.index + 1), first.point]);
+            let after = this.removeConsecutiveDuplicates(
+                [last.point, ...baseline.slice(last.index + 1)]);
+            // only keep the tails that actually lie outside the rectangle
+            if (this.pointInRect(baseline[0], rect)) before = null;
+            if (this.pointInRect(baseline[baseline.length - 1], rect)) after = null;
+            if (before && before.length < 2) before = null;
+            if (after && after.length < 2) after = null;
+            if (!before && !after) return;
+
+            // read the line now: the user may move to another one while saving
+            const line = this.line;
+            if (!(before && after)) {
+                this.saveBaseline(line, before || after).catch((err) => {
+                    this.reportBaselineFailure("cut the line", err);
+                });
+                return;
+            }
+            const pending = this.setPendingBaseline(line.pk, before);
+            let created = [];
+            this.$store.dispatch("lines/bulkCreate", {
+                lines: [{
+                    // no pk: the serializer rejects an explicit null
+                    baseline: after,
+                    region: line.region,
+                    type: line.type,
+                }],
+                transcription: this.selectedTranscription,
+            })
+                .then((lines) => {
+                    created = lines || [];
+                    return this.saveBaseline(line, before);
+                })
+                .then(() => {
+                    // only now show the new line in the segmentation panel, which
+                    // would keep it on its canvas if it had to be deleted again
+                    created.forEach((l) => this.$store.commit("lines/load", l.pk));
+                    return this.moveAfter(created[0], line);
+                })
+                .catch(async (err) => {
+                    this.clearPendingBaseline(pending);
+                    // do not leave the new right part on top of the unchanged line
+                    if (created.length) {
+                        try {
+                            await this.$store.dispatch(
+                                "lines/bulkDelete", created.map((l) => l.pk));
+                        } catch (deleteErr) {
+                            console.error("couldn't remove the new line", deleteErr);
+                        }
+                    }
+                    this.reportBaselineFailure("split the line", err);
+                });
+        },
+
+        isOverlayDragging() {
+            return this.dragPointIndex !== null || !!this.cutDrag;
+        },
+
+        // writes the stored text of the line to the input field
+        showStoredText() {
+            const input = this.$refs.transInput;
+            // the hidden input for vertical text uses v-model
+            if (!this.line || !input || this.mainTextDirection == "ttb") return;
+            if (input.value !== this.localTranscription) input.value = this.localTranscription;
+        },
+
+        reframeUnlessDragging() {
+            if (this.isOverlayDragging()) {
+                // do not move the image under the pointer
+                this.reframePending = true;
+            } else {
+                this.reframe();
+            }
+        },
+
+        reframeIfPending() {
+            if (!this.reframePending) return;
+            this.reframePending = false;
+            if (this.line) this.reframe();
+        },
+
+        // recomputes the styles for a changed mask. The default view is simply
+        // framed again; a view which the user zoomed or panned keeps its scale
+        // and the image point in the center of the box
+        reframe() {
+            const zoom = this.zoom;
+            const container = this.$refs.modalImgContainer;
+            const isDefaultView = zoom.scale === 1 && zoom.x === 0 && zoom.y === 0;
+            if (isDefaultView || !this.baselineView || !container) {
+                this.computeStyles();
+                return;
+            }
+            const cx = container.clientWidth / 2;
+            const cy = container.clientHeight / 2;
+            const anchor = this.containerToImage(cx, cy);
+            const displayScale = zoom.scale * this.baselineView.ratio;
+            this.computeStyles();
+            if (!anchor) return;
+            const scale = Math.min(10, Math.max(1, displayScale / this.baselineView.ratio));
+            const pos = this.imageToExcerpt(anchor.x, anchor.y);
+            this.zoom = { scale, x: cx - scale * pos.x, y: cy - scale * pos.y };
+        },
+
+        // a new line is appended to the page; without automatic ordering it
+        // would stay there, so put the right part of a split after the left one
+        async moveAfter(newLine, line) {
+            if (!newLine || this.$store.state.lines.autoOrder) return;
+            const order = line.order + 1;
+            if (!Number.isInteger(order) || newLine.order === order) return;
+            try {
+                await this.$store.dispatch("lines/move", [{ pk: newLine.pk, order }]);
+            } catch (err) {
+                // the split itself is saved
+                this.reportBaselineFailure("put the new line after this one", err);
+            }
+        },
+
+        // convert a mouse event to image-pixel coordinates
+        eventToImageCoords(event) {
+            const container = this.$refs.modalImgContainer;
+            if (!container) return null;
+            const rect = container.getBoundingClientRect();
+            return this.containerToImage(event.clientX - rect.left, event.clientY - rect.top);
+        },
+
+        // convert a position in the image box to image-pixel coordinates by
+        // inverting the zoom/pan of the excerpt (see zoomStyle) and then the
+        // transform the preview image is displayed with (see computeImgStyles)
+        containerToImage(x, y) {
+            const view = this.baselineView;
+            if (!view || !this.image || !this.image.size) return null;
+            const [imgW, imgH] = this.image.size;
+            const px = ((x - this.zoom.x) / this.zoom.scale - view.left) / view.ratio;
+            const py = ((y - this.zoom.y) / this.zoom.scale - view.top) / view.ratio;
+            const rad = (-view.angle * Math.PI) / 180;
+            const dx = px - imgW / 2;
+            const dy = py - imgH / 2;
+            return {
+                x: imgW / 2 + dx * Math.cos(rad) - dy * Math.sin(rad),
+                y: imgH / 2 + dx * Math.sin(rad) + dy * Math.cos(rad),
+            };
+        },
+
+        // position of an image point in the excerpt before zoom/pan, i.e. the
+        // transform of computeImgStyles
+        imageToExcerpt(x, y) {
+            const view = this.baselineView;
+            const [imgW, imgH] = this.image.size;
+            const rad = (view.angle * Math.PI) / 180;
+            const dx = x - imgW / 2;
+            const dy = y - imgH / 2;
+            return {
+                x: view.left + view.ratio * (imgW / 2 + dx * Math.cos(rad) - dy * Math.sin(rad)),
+                y: view.top + view.ratio * (imgH / 2 + dx * Math.sin(rad) + dy * Math.cos(rad)),
+            };
+        },
+
+        pointsToString(points) {
+            return (points || []).map((pt) => `${pt[0]},${pt[1]}`).join(" ");
+        },
+
+        startBaselineDrag(event) {
+            if (event.button !== 0 || !this.baselineView) return;
+            if (!this.line || !this.line.baseline) return;
+            const pos = this.eventToImageCoords(event);
+            if (!pos) return;
+            const baseline = this.currentBaseline;
+            let index = -1;
+            let nearest = Infinity;
+            baseline.forEach((pt, i) => {
+                const dist = Math.hypot(pt[0] - pos.x, pt[1] - pos.y);
+                if (dist < nearest) {
+                    nearest = dist;
+                    index = i;
+                }
+            });
+            // grab radius of 25 screen pixels; a press elsewhere pans the excerpt
+            if (index < 0 || nearest * this.baselineView.ratio * this.zoom.scale > 25) return;
+            this.baselineDraft = baseline.map((pt) => [pt[0], pt[1]]);
+            this.dragPointIndex = index;
+            this.dragOffset = {
+                x: baseline[index][0] - pos.x,
+                y: baseline[index][1] - pos.y,
+            };
+            document.addEventListener("mousemove", this.onBaselineDragMove);
+            document.addEventListener("mouseup", this.onBaselineDragEnd);
+            event.preventDefault();
+            // do not pan the excerpt while dragging a point
+            event.stopPropagation();
+        },
+
+        onBaselineDragMove(event) {
+            if (this.dragPointIndex === null || !this.baselineDraft) return;
+            const pos = this.eventToImageCoords(event);
+            if (!pos) return;
+            // $set: replacing an array item by index is not reactive in Vue 2,
+            // and the overlay must follow the pointer live while dragging.
+            this.$set(this.baselineDraft, this.dragPointIndex, [
+                Math.round(pos.x + this.dragOffset.x),
+                Math.round(pos.y + this.dragOffset.y),
+            ]);
+        },
+
+        onBaselineDragEnd() {
+            const draft = this.baselineDraft;
+            this.cancelBaselineDrag();
+            this.reframeIfPending();
+            if (!draft) return;
+            const original = this.currentBaseline;
+            if (!original || JSON.stringify(draft) === JSON.stringify(original)) return;
+            this.saveBaseline(this.line, draft).catch((err) => {
+                this.reportBaselineFailure("move the baseline point", err);
+            });
+        },
+
+        // marks `baseline` as the one being saved for the line `pk`, so that the
+        // overlay and the next edit start from it and not from the stale store
+        setPendingBaseline(pk, baseline) {
+            this.pendingBaseline = { pk, baseline };
+            return this.pendingBaseline;
+        },
+
+        clearPendingBaseline(pending) {
+            // a later save may have replaced it
+            if (this.pendingBaseline === pending) this.pendingBaseline = null;
+        },
+
+        // saves a new baseline for `line` (which must be read before any await:
+        // the user may move to another line while a request is running)
+        saveBaseline(line, baseline) {
+            const { pk, mask, region, type } = line;
+            const pending = this.setPendingBaseline(pk, baseline);
+            // one save after the other, so that they reach the server in order
+            const result = (this.baselineSaveQueue || Promise.resolve()).then(() =>
+                this.$store.dispatch("lines/bulkUpdate", [{ pk, baseline, mask, region, type }]));
+            this.baselineSaveQueue = result
+                .catch(() => {})
+                .then(() => this.clearPendingBaseline(pending));
+            return result;
+        },
+
+        // a failed save reverts the overlay: tell the user why
+        reportBaselineFailure(action, err) {
+            const status = err && err.response && err.response.status;
+            const detail = status ? ` (error ${status})` : "";
+            this.add({
+                color: "alert",
+                message: `Could not ${action}${detail}. Your latest change was not recorded.`,
+                delay: 60000,
+            });
+            console.error(`couldn't ${action}`, err);
+        },
+
+        cancelBaselineDrag() {
+            document.removeEventListener("mousemove", this.onBaselineDragMove);
+            document.removeEventListener("mouseup", this.onBaselineDragEnd);
+            this.baselineDraft = null;
+            this.dragPointIndex = null;
+            this.dragOffset = null;
         },
 
         editLine(direction) {
@@ -925,6 +1513,14 @@ export default Vue.extend({
                 // TODO: fake mask?!
                 overlay.classList.remove("show");
             }
+
+            // remember the view transform for the baseline editing overlay
+            this.baselineView = {
+                left,
+                top,
+                angle: bbox.angle,
+                ratio,
+            };
         },
 
         computeInputStyles(bbox, ratio, lineHeight, hContext) {

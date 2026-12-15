@@ -1,6 +1,7 @@
 /**
  * Scenario 6, transcription: type lines in the transcription modal, look at
- * a line's history and restore an earlier version, compare two layers;
+ * a line's history and restore an earlier version, compare two layers,
+ * correct and split a line's baseline in the modal;
  * upload a recognition model and transcribe a page with it (a real kraken
  * task).
  */
@@ -55,6 +56,87 @@ test("type lines in the transcription modal, restore a version", async ({ page }
     await page.keyboard.press("Escape");
     await openEditor(page, documentId, partId, "Reading");
     await expect(page.getByText("de natura rerum, I")).toBeVisible();
+});
+
+test("move a baseline point in the zoomed modal, then split the line", async ({ page }) => {
+    const { documentId, partId, layer, lines } = await transcribedPage(page);
+    const baselines = async (): Promise<{ pk: number; baseline: number[][] }[]> =>
+        (await api(page).all(`/api/documents/${documentId}/parts/${partId}/lines/`)).sort(
+            (a: { order: number }, b: { order: number }) => a.order - b.order,
+        );
+    await openEditor(page, documentId, partId, "Reading");
+    await page.getByText(TEXTS[0]).click();
+    const modal = page.locator("#trans-modal");
+    await modal.locator(".escr-baseline-toggle").click();
+    const points = modal.locator(".baseline-editor-overlay .baseline-point");
+    await expect(points).toHaveCount(2);
+
+    /** Where the two points are on the screen, and how many screen pixels an image pixel has. */
+    const onScreen = async (length: number) => {
+        const [left, right] = await Promise.all(
+            [0, 1].map(async (index) => {
+                const box = (await points.nth(index).boundingBox())!;
+                return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+            }),
+        );
+        return { left, right, scale: (right.x - left.x) / length };
+    };
+    const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 5 });
+        await page.mouse.up();
+    };
+
+    // text which is not saved yet must survive all of the following
+    const input = modal.locator("#trans-input");
+    await input.fill("Incipit liber unsaved");
+
+    // zoom in on the left point, then drag it: it must follow the mouse in
+    // the coordinates of the image
+    const initial = await onScreen(500);
+    await page.mouse.move(initial.left.x, initial.left.y);
+    for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -100);
+    await expect.poll(async () => (await onScreen(500)).scale).toBeGreaterThan(initial.scale * 1.5);
+    const zoomed = await onScreen(500);
+    const mask = modal.locator(".baseline-editor-overlay polygon");
+    const oldMask = (await mask.getAttribute("points"))!;
+    await drag(zoomed.left, { x: zoomed.left.x + 60, y: zoomed.left.y - 12 });
+    const moved = [100 + 60 / zoomed.scale, 180 - 12 / zoomed.scale];
+    await expect.poll(async () => (await baselines())[0].baseline[0][0]).not.toBe(100);
+    const [start, end] = (await baselines())[0].baseline;
+    expect(Math.abs(start[0] - moved[0])).toBeLessThanOrEqual(2);
+    expect(Math.abs(start[1] - moved[1])).toBeLessThanOrEqual(2);
+    expect(end).toEqual([600, 180]);
+
+    // the worker calculates a new mask, which frames the line again
+    await expect(mask).not.toHaveAttribute("points", oldMask, { timeout: 30_000 });
+    await expect(input).toHaveValue("Incipit liber unsaved");
+    await input.fill(TEXTS[0]);
+
+    // cut out a piece in the middle: the line keeps the left part and its
+    // text, the right part becomes the next line, without text
+    await modal.getByRole("button", { name: "Reset zoom and position" }).click();
+    const reset = await onScreen(600 - start[0]);
+    await modal.locator(".escr-cut-toggle").click();
+    const middle = { x: (reset.left.x + reset.right.x) / 2, y: (reset.left.y + reset.right.y) / 2 };
+    await drag({ x: middle.x - 20, y: middle.y - 15 }, { x: middle.x + 20, y: middle.y + 15 });
+    await expect.poll(async () => (await baselines())[0].baseline[1][0]).toBeLessThan(600);
+    // the order of the lines follows in a request of its own
+    await expect
+        .poll(async () => (await baselines()).map((line) => line.baseline[1][1]).slice(1))
+        .toEqual([180, 300, 420]);
+
+    const [left, right, ...others] = await baselines();
+    expect(left.pk).toBe(lines[0]);
+    expect(left.baseline[0]).toEqual(start);
+    expect(right.baseline[1]).toEqual([600, 180]);
+    const gap = right.baseline[0][0] - left.baseline[1][0];
+    expect(Math.abs(gap - 40 / reset.scale)).toBeLessThanOrEqual(3);
+    expect(others.map((line) => line.pk)).toEqual(lines.slice(1));
+    const [leftText, rightText] = await contents(page, documentId, partId, layer, [left.pk, right.pk]);
+    expect(leftText).toBe(TEXTS[0]);
+    expect(rightText ?? "").toBe("");
 });
 
 test("compare two layers of a line", async ({ page }) => {
