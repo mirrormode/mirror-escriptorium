@@ -48,6 +48,7 @@ from kraken.train import (
 )
 from lightning.pytorch.callbacks import Callback, ModelCheckpoint
 
+from core.baseline import remove_duplicate_points
 from core.search import (
     REGEX_SEARCH_MODE,
     WORD_BY_WORD_SEARCH_MODE,
@@ -286,7 +287,7 @@ def make_recognition_segmentation(lines) -> List[Segmentation]:
     lines_by_img = defaultdict(list)
     for i, lt in enumerate(lines):
         lines_by_img[lt['image']].append(BaselineLine(id=str(i),
-                                                      baseline=lt['baseline'],
+                                                      baseline=remove_duplicate_points(lt['baseline']),
                                                       boundary=lt['mask'],
                                                       text=lt['content'],
                                                       language=None))
@@ -1060,7 +1061,7 @@ def forced_align(instance_pk=None, model_pk=None, transcription_pk=None,
             tag_name = lt.line.typology.name if lt.line.typology else 'default'
             bll = BaselineLine(
                 id=str(lt.line.pk),
-                baseline=lt.line.baseline,
+                baseline=remove_duplicate_points(lt.line.baseline),
                 boundary=lt.line.mask,
                 text=lt.content,
                 tags={'type': [{'type': tag_name}]},

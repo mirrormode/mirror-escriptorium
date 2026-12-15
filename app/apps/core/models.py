@@ -50,6 +50,7 @@ from sklearn import preprocessing
 from sklearn.cluster import DBSCAN
 from solo.models import SingletonModel
 
+from core.baseline import remove_duplicate_points
 from core.tasks import (
     align,
     convert,
@@ -1628,7 +1629,7 @@ class DocumentPart(ExportModelOperationsMixin("DocumentPart"), CascadeUpdate, Or
                     continue
                 else:
                     bll = BaselineLine(id=str(line.pk),
-                                       baseline=line.baseline,
+                                       baseline=remove_duplicate_points(line.baseline),
                                        boundary=line.mask,
                                        language=None)
                     seg = Segmentation(type='baselines',
@@ -2080,6 +2081,7 @@ class Line(CascadeUpdate, OrderedModel):
     def save(self, *args, **kwargs):
         if self.external_id is None:
             self.make_external_id()
+        self.baseline = remove_duplicate_points(self.baseline)
         return super().save(*args, **kwargs)
 
 
