@@ -229,7 +229,7 @@ def generate_part_thumbnails(instance_pk=None, user_pk=None, **kwargs):
         DocumentPart = apps.get_model('core', 'DocumentPart')
         part = DocumentPart.objects.get(pk=instance_pk)
     except DocumentPart.DoesNotExist:
-        logger.error('Trying to compress non-existent DocumentPart : %d', instance_pk)
+        logger.warning('Trying to compress non-existent DocumentPart : %d', instance_pk)
         return
 
     aliases = {}
@@ -254,7 +254,7 @@ def convert(instance_pk=None, user_pk=None, **kwargs):
         DocumentPart = apps.get_model('core', 'DocumentPart')
         part = DocumentPart.objects.get(pk=instance_pk)
     except DocumentPart.DoesNotExist:
-        logger.error('Trying to convert non-existent DocumentPart : %d', instance_pk)
+        logger.warning('Trying to convert non-existent DocumentPart : %d', instance_pk)
         return
     part.convert()
 
@@ -274,7 +274,7 @@ def lossless_compression(instance_pk=None, user_pk=None, **kwargs):
         DocumentPart = apps.get_model('core', 'DocumentPart')
         part = DocumentPart.objects.get(pk=instance_pk)
     except DocumentPart.DoesNotExist:
-        logger.error('Trying to compress non-existent DocumentPart : %d', instance_pk)
+        logger.warning('Trying to compress non-existent DocumentPart : %d', instance_pk)
         return
     part.compress()
 
@@ -655,7 +655,7 @@ def segment(self, instance_pks, user_pk=None, model_pk=None, steps=None, text_di
         try:
             part = DocumentPart.objects.get(pk=pk)
         except DocumentPart.DoesNotExist:
-            logger.error('Trying to segment non-existent DocumentPart : %s', pk)
+            logger.warning('Trying to segment non-existent DocumentPart : %s', pk)
             continue
 
         # actual segmentation call
@@ -743,7 +743,7 @@ def transcribe(self, instance_pks, model_pk=None, user_pk=None, transcription_pk
         try:
             part = DocumentPart.objects.get(pk=pk)
         except DocumentPart.DoesNotExist:
-            logger.error('Trying to transcribe non-existent DocumentPart : %s', pk)
+            logger.warning('Trying to transcribe non-existent DocumentPart : %s', pk)
             continue
 
         # actual transcription call
@@ -804,7 +804,7 @@ def recalculate_masks(instance_pk=None, user_pk=None, only=None, **kwargs):
         DocumentPart = apps.get_model('core', 'DocumentPart')
         part = DocumentPart.objects.get(pk=instance_pk)
     except DocumentPart.DoesNotExist:
-        logger.error('Trying to recalculate masks of non-existent DocumentPart : %d', instance_pk)
+        logger.warning('Trying to recalculate masks of non-existent DocumentPart : %d', instance_pk)
         return
 
     result = part.make_masks(only=only)
