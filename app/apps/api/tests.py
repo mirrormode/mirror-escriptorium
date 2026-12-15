@@ -377,6 +377,8 @@ class DocumentViewSetTestCase(CoreFactoryTestCase):
         trans = Transcription.objects.create(document=self.part.document)
         self.client.force_login(self.doc.owner)
         model = self.factory.make_model(self.doc, job=OcrModel.MODEL_JOB_RECOGNIZE)
+        # unsegmented pages are covered by core.tests.test_transcribe_unsegmented
+        self.doc.parts.update(workflow_state=DocumentPart.WORKFLOW_STATE_SEGMENTED)
         uri = reverse('api:document-transcribe', kwargs={'pk': self.doc.pk})
         for architecture, queue in ((None, None), ('DFINEModel', 'intensive-inference')):
             with self.subTest(architecture=architecture):

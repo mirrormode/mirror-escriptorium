@@ -3,6 +3,7 @@ import logging
 import os.path
 
 import bleach
+from celery import chain
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -1412,16 +1413,42 @@ class TranscribeSerializer(ProcessSerializerMixin, serializers.Serializer):
             if model.architecture in settings.INTENSIVE_INFERENCE_MODEL_ARCHITECTURES
             else None
         )
-        for chunk in _chunks([p.pk for p in parts], batch_size):
-            sig = transcribe.si(
-                instance_pks=chunk,
+
+        def transcribe_sig(pks):
+            return transcribe.si(
+                instance_pks=pks,
                 task_group_pk=self.task_group.pk,
                 transcription_pk=transcription.pk,
                 model_pk=model.pk,
                 user_pk=self.user.pk
             )
+
+        pks = [p.pk for p in parts]
+        unsegmented = set(DocumentPart.objects.filter(
+            pk__in=pks,
+            workflow_state__lt=DocumentPart.WORKFLOW_STATE_SEGMENTED,
+            lines__isnull=True
+        ).values_list('pk', flat=True))
+
+        for chunk in filter(None, _chunks([pk for pk in pks if pk not in unsegmented], batch_size)):
             # enqueue it directly
-            sig.apply_async(queue=queue)
+            transcribe_sig(chunk).apply_async(queue=queue)
+
+        # In batches of their own, because a failed segmentation
+        # also drops the transcription of its batch.
+        # A negative size means a single batch.
+        batch_size = min((size for size in (batch_size, cfg.page_batch_segmentation) if size > 0),
+                         default=-1)
+        for chunk in filter(None, _chunks([pk for pk in pks if pk in unsegmented], batch_size)):
+            chain(
+                segment.si(
+                    instance_pks=chunk,
+                    task_group_pk=self.task_group.pk,
+                    user_pk=self.user.pk,
+                    only_missing=True
+                ),
+                transcribe_sig(chunk).set(queue=queue)
+            ).apply_async()
 
 
 class EditableMultipleChoiceField(serializers.MultipleChoiceField):
