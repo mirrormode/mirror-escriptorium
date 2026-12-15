@@ -78,7 +78,8 @@ const actions = {
             nextPage = res.data.next;
             models = [...models, ...res.data.results];
         }
-        commit("setSegmentationModels", models);
+        // a model has no file until its training was completed
+        commit("setSegmentationModels", models.filter((model) => model.file));
     },
     /**
      * Fetch recognition models the user has access to.
@@ -94,7 +95,8 @@ const actions = {
             nextPage = res.data.next;
             models = [...models, ...res.data.results];
         }
-        commit("setRecognitionModels", models);
+        // a model has no file until its training was completed
+        commit("setRecognitionModels", models.filter((model) => model.file));
     },
 };
 

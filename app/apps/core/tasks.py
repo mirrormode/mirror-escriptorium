@@ -376,27 +376,38 @@ class FrontendFeedback(Callback):
         })
 
 
-def model_file_path(model, ext):
-    return os.path.splitext(model.file.path)[0] + ext
+def training_file_name(model):
+    """
+    Name of the file a training writes, relative to MEDIA_ROOT.
+
+    A new model has no file yet. It only gets one when the file was written
+    (see switch_model_file), so that a model whose training failed or was
+    canceled does not refer to a missing file.
+    """
+    return model.file.name or model.file.field.upload_to(model, slugify(model.name) + '.safetensors')
 
 
-def switch_model_file(model, ext):
-    old_path = model.file.path
-    model.file.name = os.path.splitext(model.file.name)[0] + ext
+def model_file_path(file_name, ext):
+    return os.path.join(settings.MEDIA_ROOT, os.path.splitext(file_name)[0] + ext)
+
+
+def switch_model_file(model, file_name, ext):
+    old_path = model.file.path if model.file else None
+    model.file.name = os.path.splitext(file_name)[0] + ext
     if model.file.path == old_path:
         return
     model.save(update_fields=['file'])
-    if os.path.exists(old_path):
+    if old_path and os.path.exists(old_path):
         os.remove(old_path)
 
 
-def restore_base_model_file(model, load):
+def restore_base_model_file(model, file_name, load):
     load = str(load)
     ext = os.path.splitext(load)[1]
-    dest = model_file_path(model, ext)
+    dest = model_file_path(file_name, ext)
     if not os.path.exists(dest) or not os.path.samefile(load, dest):
         shutil.copy(load, dest)
-    switch_model_file(model, ext)
+    switch_model_file(model, file_name, ext)
 
 
 def make_checkpoint_callback(model_dir):
@@ -485,7 +496,9 @@ def fit_segmentation(load, architecture, qs, partition, topline, model, model_di
     return best_path, float(best_score) if best_score is not None else fb_best
 
 
-def segtrain_(qs, partition, topline, load, model, model_dir, user=None, room_pk=None, room_name='document'):
+def segtrain_(qs, partition, topline, load, model, file_name, user=None, room_pk=None, room_name='document'):
+    model_dir = os.path.dirname(model_file_path(file_name, ''))
+    os.makedirs(model_dir, exist_ok=True)
     parts = segmentation_parts(load) if load else []
 
     with tempfile.TemporaryDirectory() as tmp_dir:
@@ -516,23 +529,23 @@ def segtrain_(qs, partition, topline, load, model, model_dir, user=None, room_pk
 
         paths = [result[0] for result in results]
         if not all(paths):
-            logger.info(f'Model {os.path.split(model.file.path)[0]} did not improve.')
+            logger.info(f'Model {model_dir} did not improve.')
             raise DidNotConverge
 
         try:
             scores = [result[1] for result in results if result[1] is not None]
             best_score_val = sum(scores) / len(scores) if scores else 0.0
-            dest = model_file_path(model, '.safetensors')
+            dest = model_file_path(file_name, '.safetensors')
             logger.info(f'Converting best model {paths} (accuracy: {best_score_val}) to {dest}.')
             convert_models(paths, dest)
-            switch_model_file(model, '.safetensors')
+            switch_model_file(model, file_name, '.safetensors')
             model.training_accuracy = best_score_val
         except FileNotFoundError:
-            logger.info(f'Model {os.path.split(model.file.path)[0]} did not improve.')
+            logger.info(f'Model {model_dir} did not improve.')
             if user:
                 user.notify(_("Training didn't get better results than base model!"),
                             id="seg-no-gain-error", level='warning')
-            restore_base_model_file(model, load)
+            restore_base_model_file(model, file_name, load)
 
 
 @shared_task(autoretry_for=(MemoryError,), default_retry_delay=60 * 60)
@@ -567,12 +580,7 @@ def segtrain(model_pk=None, part_pks=[], document_pk=None, task_group_pk=None, u
         load = model.file.path
     except ValueError:  # model is empty
         load = SEGMENTATION_DEFAULT_MODEL
-        model.file = model.file.field.upload_to(model, slugify(model.name) + '.safetensors')
-
-    model_dir = os.path.join(settings.MEDIA_ROOT, os.path.split(model.file.path)[0])
-
-    if not os.path.exists(model_dir):
-        os.makedirs(model_dir)
+    file_name = training_file_name(model)
 
     try:
         model.training = True
@@ -593,7 +601,7 @@ def segtrain(model_pk=None, part_pks=[], document_pk=None, task_group_pk=None, u
         np.random.default_rng(241960353267317949653744176059648850006).shuffle(ground_truth)
         partition = max(1, int(len(ground_truth) / 10))
 
-        segtrain_(qs, partition, topline, load, model, model_dir, user=user, room_pk=document_pk)
+        segtrain_(qs, partition, topline, load, model, file_name, user=user, room_pk=document_pk)
 
     except DidNotConverge:
         send_event('document', ground_truth[0].document.pk, "training:error", {
@@ -621,11 +629,12 @@ def segtrain(model_pk=None, part_pks=[], document_pk=None, task_group_pk=None, u
                         id="training-success",
                         level='success')
     finally:
-        model.training = False
-        model.save()
+        if model.pk:  # deleted if it did not converge
+            model.training = False
+            model.save()
 
         send_event('document', document_pk, "training:done", {
-            "id": model.pk,
+            "id": model_pk,
         })
 
 
@@ -856,18 +865,10 @@ def train_(qs, document=None, transcription=None, model=None, user=None, collect
                              num_workers=LOAD_THREADS,
                              format_type=None)
 
-        load = None
-        try:
-            load = model.file.path
-        except ValueError:  # model is empty
-            filename = slugify(model.name) + '.safetensors'
-            model.file = model.file.field.upload_to(model, filename)
-            model.save()
-
-        model_dir = os.path.join(settings.MEDIA_ROOT, os.path.split(model.file.path)[0])
-
-        if not os.path.exists(model_dir):
-            os.makedirs(model_dir)
+        load = model.file.path if model.file else None
+        file_name = training_file_name(model)
+        model_dir = os.path.dirname(model_file_path(file_name, ''))
+        os.makedirs(model_dir, exist_ok=True)
 
         accelerator, device = _to_ptl_device(getattr(settings, 'KRAKEN_TRAINING_DEVICE', 'cpu'))
 
@@ -937,15 +938,15 @@ def train_(qs, document=None, transcription=None, model=None, user=None, collect
     best_score = getattr(getattr(trainer, 'checkpoint_callback', None), 'best_model_score', None)
 
     if not best_path:
-        logger.info(f'Model {os.path.split(model.file.path)[0]} did not improve.')
+        logger.info(f'Model {model_dir} did not improve.')
         raise DidNotConverge
     else:
         fb_best = next((cb.best_metric for cb in trainer.callbacks if isinstance(cb, FrontendFeedback)), 0.0)
         best_score_val = float(best_score) if best_score is not None else fb_best
-        dest = model_file_path(model, '.safetensors')
+        dest = model_file_path(file_name, '.safetensors')
         logger.info(f'Converting best model {best_path} (accuracy: {best_score_val}) to {dest}.')
         convert_models([best_path], dest)
-        switch_model_file(model, '.safetensors')
+        switch_model_file(model, file_name, '.safetensors')
         model.training_accuracy = best_score_val
 
 
@@ -1018,11 +1019,12 @@ def train(transcription_pk=None, model_pk=None, task_group_pk=None,
                         id="training-success",
                         level='success')
     finally:
-        model.training = False
-        model.save()
+        if model.pk:  # deleted if it did not converge
+            model.training = False
+            model.save()
 
         send_event('document', document.pk, "training:done", {
-            "id": model.pk,
+            "id": model_pk,
         })
 
 
@@ -1355,14 +1357,15 @@ def train_from_collection(collection_pk=None, model_pk=None, task_group_pk=None,
         if user:
             user.notify(_("Training finished!"), id="training-success", level="success")
     finally:
-        model.training = False
-        model.save()
+        if model.pk:  # deleted if it did not converge
+            model.training = False
+            model.save()
         send_event(
             "collection",
             collection_pk,
             "training:done",
             {
-                "id": model.pk,
+                "id": model_pk,
             },
         )
 
@@ -1403,11 +1406,7 @@ def segtrain_from_collection(collection_pk=None, model_pk=None, task_group_pk=No
         load = model.file.path
     except ValueError:  # model is empty
         load = getattr(settings, "SEGMENTATION_DEFAULT_MODEL", "")
-        model.file = model.file.field.upload_to(model, slugify(model.name) + ".safetensors")
-
-    model_dir = os.path.join(settings.MEDIA_ROOT, os.path.split(model.file.path)[0])
-    if not os.path.exists(model_dir):
-        os.makedirs(model_dir)
+    file_name = training_file_name(model)
 
     try:
         model.training = True
@@ -1448,7 +1447,7 @@ def segtrain_from_collection(collection_pk=None, model_pk=None, task_group_pk=No
         )
         partition = max(1, int(len(ground_truth) / 10))
 
-        segtrain_(qs, partition, topline, load, model, model_dir, user=user,
+        segtrain_(qs, partition, topline, load, model, file_name, user=user,
                   room_pk=collection_pk, room_name="collection")
     except DidNotConverge:
         send_event(
@@ -1483,13 +1482,14 @@ def segtrain_from_collection(collection_pk=None, model_pk=None, task_group_pk=No
         if user:
             user.notify(_("Training finished!"), id="training-success", level="success")
     finally:
-        model.training = False
-        model.save()
+        if model.pk:  # deleted if it did not converge
+            model.training = False
+            model.save()
         send_event(
             "collection",
             collection_pk,
             "training:done",
             {
-                "id": model.pk,
+                "id": model_pk,
             },
         )

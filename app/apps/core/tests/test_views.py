@@ -452,6 +452,15 @@ class UserModelsTestCase(TestCase):
         self.assertNotIn(failed, listed)
         self.assertContains(response, 'cancel-training')
 
+    def test_epochs_of_a_failed_training_are_listed(self):
+        failed = self.make_model('failed training')
+        failed.new_version(file='models/failed/checkpoint_epoch=0.ckpt')
+        failed.save()
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('user-models'))
+        self.assertIn(failed, response.context['page_obj'])
+        self.assertContains(response, 'models/failed/checkpoint_epoch%3D0.ckpt')
+
 
 class ThirdPartyTestCase(TestCase):
     def test_pages_do_not_contact_google_fonts(self):

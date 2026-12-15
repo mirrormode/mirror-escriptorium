@@ -5,7 +5,7 @@ jest.mock("../../../src/api", () => ({
     retrieveModels: jest.fn(),
 }));
 
-import { retrieveCurrentUser } from "../../../src/api";
+import { retrieveCurrentUser, retrieveModels } from "../../../src/api";
 import user from "../../../vue/store/modules/user";
 
 describe("user store", () => {
@@ -29,5 +29,20 @@ describe("user store", () => {
         await user.actions.fetchCurrentUser({ commit, dispatch: jest.fn() });
         expect(state.isStaff).toBe(true);
         expect(state.isSuperuser).toBe(true);
+    });
+
+    it.each([
+        ["fetchSegmentModels", "segmentationModels"],
+        ["fetchRecognizeModels", "recognitionModels"],
+    ])("%s leaves out models without a file", async (action, key) => {
+        const complete = { pk: 1, name: "complete", file: "/media/models/1.safetensors" };
+        const canceled = { pk: 2, name: "canceled", file: null };
+        retrieveModels.mockResolvedValue({
+            data: { results: [complete, canceled], next: null },
+        });
+        const state = user.state();
+        const commit = (type, payload) => user.mutations[type](state, payload);
+        await user.actions[action]({ commit });
+        expect(state[key]).toEqual([complete]);
     });
 });

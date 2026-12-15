@@ -11,6 +11,7 @@
             <summary>
                 <span>{{ model.name }}</span>
                 <a
+                    v-if="model.file"
                     :href="model.file"
                     aria-label="Download model file"
                 >
@@ -27,7 +28,7 @@
                 <dt>Trained from</dt>
                 <dd>{{ model.parent || "-" }}</dd>
                 <dt>Trained status</dt>
-                <dd><component :is="trainedStatusIcon(model.training)" /></dd>
+                <dd><component :is="trainedStatusIcon(model.training || !model.file)" /></dd>
                 <dt>Accuracy</dt>
                 <dd>
                     {{ model.accuracy_percent ? `${model.accuracy_percent.toFixed(2)}%` : "-" }}
