@@ -1,6 +1,7 @@
 from django.contrib.auth.decorators import permission_required
-from django.urls import include, path
+from django.urls import include, path, register_converter
 
+from users.converters import TokenConverter
 from users.views import (
     AcceptGroupInvitation,
     AcceptInvitation,
@@ -16,6 +17,8 @@ from users.views import (
     RemoveFromGroup,
     TransferGroupOwnership,
 )
+
+register_converter(TokenConverter, 'token')
 
 urlpatterns = [
     path('', include('django.contrib.auth.urls')),
@@ -33,7 +36,7 @@ urlpatterns = [
     path('invite/',
          permission_required('users.can_invite', raise_exception=True)(InviteView.as_view()),
          name='send-invitation'),
-    path('accept/<token>/', AcceptInvitation.as_view(), name='accept-invitation'),
-    path('accept/group/<slug>/', AcceptGroupInvitation.as_view(), name='accept-group-invitation'),
+    path('accept/<token:token>/', AcceptInvitation.as_view(), name='accept-invitation'),
+    path('accept/group/<token:slug>/', AcceptGroupInvitation.as_view(), name='accept-group-invitation'),
     path('contact/', ContactUsView.as_view(), name='contactus'),
 ]
