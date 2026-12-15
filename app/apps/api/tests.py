@@ -2265,6 +2265,16 @@ class ObjectAuthorisationTestCase(CoreFactoryTestCase):
             self.assertEqual(resp.status_code, 404,
                              '%s allowed a foreign part: %s' % (name, resp.content))
 
+    def test_rotate_refused_while_a_task_runs_on_the_part(self):
+        name = self.mine.image.name
+        with patch.object(DocumentPart, 'tasks_finished', return_value=False), \
+                patch.object(DocumentPart, 'rotate') as rotate:
+            resp = self.part_action('api:part-rotate', self.mine.document, self.mine, {'angle': 90})
+        self.assertEqual(resp.status_code, 400, resp.content)
+        rotate.assert_not_called()
+        self.mine.refresh_from_db()
+        self.assertEqual(self.mine.image.name, name)
+
     # --- create paths -------------------------------------------------------
 
     def test_create_line_refuses_another_users_part(self):
