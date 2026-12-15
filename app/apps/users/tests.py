@@ -1,3 +1,5 @@
+import uuid
+
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
@@ -73,6 +75,61 @@ class AuthTestCase(TestCase):
         User.objects.filter(username="test").update(legacy_mode=False)
         response = self.client.get(reverse('projects-list'))
         self.assertRegex(response.content.decode(), r'csrf-token="\w+"')
+
+
+class InvitationLinkTestCase(TestCase):
+    def setUp(self):
+        self.sender = User.objects.create(username='link-sender', email='link-sender@test.com')
+        self.user = User.objects.create(username='link-user', email='link-user@test.com')
+        self.group = Group.objects.create(name='link-team')
+
+    def make_invitation(self, **kwargs):
+        return Invitation.objects.create(sender=self.sender, **kwargs)
+
+    def test_malformed_token(self):
+        token = self.make_invitation(recipient_email='a@test.com').token.hex
+        for malformed in ('logo.png', 'group', token[:-1], token + '0', 'g' + token[1:]):
+            for prefix in ('/accept/', '/accept/group/'):
+                for user in (None, self.user):
+                    with self.subTest(prefix=prefix, token=malformed, user=user):
+                        self.client.logout()
+                        if user:
+                            self.client.force_login(user)
+                        response = self.client.get(f'{prefix}{malformed}/')
+                        self.assertEqual(response.status_code, 404)
+
+    def test_unknown_token(self):
+        self.client.force_login(self.user)
+        for prefix in ('/accept/', '/accept/group/'):
+            with self.subTest(prefix=prefix):
+                response = self.client.get(f'{prefix}{uuid.uuid4().hex}/')
+                self.assertEqual(response.status_code, 404)
+
+    def test_token_with_and_without_dashes(self):
+        for convert in (str, lambda token: token.hex):
+            invitation = self.make_invitation(recipient_email='a@test.com')
+            token = convert(invitation.token)
+            with self.subTest(token=token):
+                self.client.logout()
+                url = reverse('accept-invitation', kwargs={'token': token})
+                self.assertEqual(url, f'/accept/{token}/')
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+                invitation = self.make_invitation(recipient=self.user, group=self.group)
+                token = convert(invitation.token)
+                self.client.force_login(self.user)
+                url = reverse('accept-group-invitation', kwargs={'slug': token})
+                self.assertEqual(url, f'/accept/group/{token}/')
+                self.assertRedirects(self.client.get(url), reverse('profile-team-list'))
+
+    def test_invitation_to_deleted_team(self):
+        invitation = self.make_invitation(recipient=self.user, group=self.group)
+        self.group.delete()
+        self.client.force_login(self.user)
+        response = self.client.get(f'/accept/group/{invitation.token.hex}/')
+        self.assertEqual(response.status_code, 404)
+        invitation.refresh_from_db()
+        self.assertEqual(invitation.workflow_state, Invitation.STATE_CREATED)
 
 
 class InvitationTestCase(TestCase):

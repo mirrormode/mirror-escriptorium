@@ -1370,17 +1370,24 @@ class DocumentPart(ExportModelOperationsMixin("DocumentPart"), CascadeUpdate, Or
         if self.workflow_state == self.WORKFLOW_STATE_ALIGNED:
             w["align"] = "done"
 
-        for report in self.reports.filter(method__in=["core.tasks.segment", "core.tasks.transcribe", "core.tasks.align"]):
-            # Only the last registered state for each group of tasks will be kept
+        # Only the latest report of each kind of task counts. If that task is
+        # done, the state of the page set above is kept.
+        latest_reports = (
+            self.reports
+            .filter(method__in=["core.tasks.segment", "core.tasks.transcribe", "core.tasks.align"])
+            .order_by("method", "-pk")
+            .distinct("method")
+        )
+        for report in latest_reports:
             short_name = report.method.split(".")[-1]
             if report.workflow_state == TaskReport.WORKFLOW_STATE_QUEUED:
                 w[short_name] = "pending"
             elif report.workflow_state == TaskReport.WORKFLOW_STATE_STARTED:
                 w[short_name] = "ongoing"
             elif report.workflow_state == TaskReport.WORKFLOW_STATE_ERROR:
-                w[short_name] = "canceled"
-            elif report.workflow_state == TaskReport.WORKFLOW_STATE_CANCELED:
                 w[short_name] = "error"
+            elif report.workflow_state == TaskReport.WORKFLOW_STATE_CANCELED:
+                w[short_name] = "canceled"
         return w
 
     def tasks_finished(self):
@@ -1715,7 +1722,9 @@ class DocumentPart(ExportModelOperationsMixin("DocumentPart"), CascadeUpdate, Or
         if task_name == 'transcribe':
             if not self.segmented:
                 kw = kwargs.copy()
-                kw.pop('model_pk')  # we don't want to segment with a transcription model
+                kw.pop('model_pk', None)  # we don't want to segment with a transcription model
+                # without steps, segment() builds neither regions nor lines (#1178)
+                kw['steps'] = 'both'
                 tasks.append(segment.si(instance_pks=[self.pk], report_label=f'Segment in {self.document.name}', **kw))
             tasks.append(transcribe.si(instance_pks=[self.pk], report_label=f'Transcribe in {self.document.name}', **kwargs))
 

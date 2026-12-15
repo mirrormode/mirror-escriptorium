@@ -3,7 +3,9 @@
 {% if part.source %}
 #META# SOURCE: {{ part.source }}
 {% endif %}
-#META# CREATED: {% current_time %}
+#META# CREATED: {{ part.created_at|date:'c' }}
+
+#META# LAST CHANGE: {{ part.updated_at|date:'c' }}
 
 #META# CREATED BY: eScriptorium v{{ version }}
 

@@ -1,4 +1,4 @@
-FROM docker.io/library/node:12-alpine AS frontend
+FROM docker.io/library/node:24-alpine AS frontend
 
 WORKDIR /build
 COPY ./front /build
