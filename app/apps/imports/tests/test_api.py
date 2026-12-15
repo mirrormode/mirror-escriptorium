@@ -650,6 +650,24 @@ class ImportEndpointTestCase(CoreFactoryTestCase):
                          [('folio1.png', 'zip//images.zip/folio1.png'),
                           ('folio2.png', 'zip//images.zip/folio2.png')])
 
+    def test_zip_made_on_macos(self):
+        # macOS adds a __MACOSX/ folder and ._ AppleDouble files that carry
+        # the real files' extensions: they are neither images nor XML (#980)
+        mock_png = os.path.join(os.path.dirname(__file__), 'mocks', 'test.png')
+        archive = BytesIO()
+        with ZipFile(archive, 'w') as zf:
+            zf.writestr('scans/', '')
+            zf.write(mock_png, 'scans/folio1.png')
+            zf.writestr('scans/._folio1.png', b'\x00\x05\x16\x07 not an image')
+            zf.writestr('__MACOSX/scans/._folio1.png', b'\x00\x05\x16\x07 not an image')
+            zf.writestr('__MACOSX/scans/._page.xml', b'\x00\x05\x16\x07 not xml')
+
+        resp = self.post_upload('xml', 'images.zip', archive.getvalue())
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(list(self.doc.parts.values_list('original_filename', flat=True)),
+                         ['folio1.png'])
+        self.assertEqual(DocumentImport.objects.get().total, 1)
+
 
 class DocumentExportTestCase(CoreFactoryTestCase):
     def setUp(self):
