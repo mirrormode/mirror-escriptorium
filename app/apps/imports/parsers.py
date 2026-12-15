@@ -586,10 +586,10 @@ class XMLParser(ParserDocument):
                 response.raise_for_status()
                 content = response.content
                 schema_root = etree.XML(content, safe_xml_parser())
-            except requests.exceptions.RequestException as e:
+            except (requests.exceptions.RequestException, etree.XMLSyntaxError) as e:
                 logger.exception(e)
                 if self.report:
-                    self.report.append("Can't reach validation document %s, %s" % (
+                    self.report.append("Can't load validation document %s, %s" % (
                         self.schema_location, OWN_RISK))
             else:
                 try:

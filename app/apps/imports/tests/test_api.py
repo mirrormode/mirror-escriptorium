@@ -45,6 +45,12 @@ class XmlImportTestCase(CoreFactoryTestCase):
                                             original_filename='test3.png')
         self.client.force_login(self.document.owner)
 
+        # don't download the schemas
+        patcher = mock.patch('requests.get', return_value=mock.Mock(
+            content=b'<schema xmlns="http://www.w3.org/2001/XMLSchema"/>', status_code=200))
+        self.get_schema = patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_alto_single_no_match(self):
         self.part1.original_filename = 'temp'
         self.part1.save()
@@ -200,6 +206,18 @@ class XmlImportTestCase(CoreFactoryTestCase):
         self.assertEqual(self.part1.lines.all()[1].typology.name, 'test_line_type')
         self.assertEqual(self.part1.lines.all()[2].typology.name, 'new_line_type')
         self.assertEqual(self.part1.lines.count(), 3)
+
+    def test_schema_server_in_maintenance(self):
+        # an HTML page with status 200, not encoded in UTF-8
+        self.get_schema.return_value.content = '<html><body>réessayer<br/></body></html>'.encode('latin-1')
+        mock_path = os.path.join(os.path.dirname(__file__), 'mocks', 'test_single_baselines.alto')
+        with open(mock_path, 'rb') as fh:
+            response = self.client.post(reverse('api:document-imports', kwargs={'pk': self.document.pk}), {
+                'upload_file': SimpleUploadedFile('test_single_baselines.alto', fh.read())
+            })
+        self.get_schema.assert_called_once()
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.part1.lines.count(), 1)
 
     def test_alto_import_twice_dedups_types(self):
         # importing a file that introduces a new type ("new_block_type") twice
@@ -515,6 +533,11 @@ class ImportEndpointTestCase(CoreFactoryTestCase):
         super().setUp()
         self.doc = self.factory.make_document()
         self.user = self.doc.owner
+
+        # don't depend on real DNS
+        patcher = mock.patch('imports.fetch.resolve', return_value=['93.184.216.34'])
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_iiif(self):
         self.client.force_login(self.user)
