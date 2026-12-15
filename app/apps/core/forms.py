@@ -161,7 +161,8 @@ class FindAndReplaceForm(BaseSearchForm):
         initial=WORD_BY_WORD_SEARCH_MODE,
         choices=SEARCH_MODE_CHOICES
     )
-    replacement = forms.CharField(label=_("Text to replace"), required=False)
+    # strip=False: leading and trailing spaces are part of the replacement (#956)
+    replacement = forms.CharField(label=_("Text to replace"), required=False, strip=False)
     part = SearchModelChoiceField(
         queryset=DocumentPart.objects.none(),
         label="",
