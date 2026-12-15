@@ -23,7 +23,7 @@ A web app to transcribe, annotate and publish historical documents, built on
 | `front/src/` | Legacy front (jQuery, the segmentation editor, ...), still in use |
 | `front/tests/unit/` | Jest tests (`*.spec.js`) |
 | `e2e/` | Playwright end-to-end tests, see `e2e/README.md` |
-| `docker-compose.yml` | Local stack: web, channelserver (daphne), Celery workers per queue, Postgres, Redis, nginx |
+| `docker-compose.yml` | Local stack: web, channelserver (daphne), Celery workers per queue (`celery-jvm`, for text alignment, only in the override example), Postgres, Redis, nginx |
 
 Stack: Python 3.12, Django 5.2 LTS, DRF, Channels, Celery, Postgres 15,
 Redis, optional Elasticsearch 7.17. Front built with webpack; CI builds it with
@@ -36,23 +36,27 @@ Local stack:
 ```sh
 cp variables.env_example variables.env
 cp docker-compose.override.yml_example docker-compose.override.yml
-docker compose up -d
-scripts/refresh-frontend.sh   # after changing front/: rebuilds and clears every cache layer
+docker compose up -d --build  # run it again after changing app/: the code is baked into the image
+scripts/refresh-frontend.sh   # after changing front/; then hard-refresh the browser
 ```
 
 Checks to run before pushing. CI runs the first four; the last two aren't
 in CI yet, so run them yourself:
 
 ```sh
-pre-commit run -a                       # flake8, isort, codespell, file hygiene
-cd app && python manage.py test --parallel users api versioning imports core escriptorium reporting
-cd front && npm ci && npm test          # Jest
-cd front && npm run production          # the bundle must build
-cd app && python manage.py makemigrations --check --dry-run   # no missing migration
-cd front && npx eslint <changed files>  # ESLint, config in front/.eslintrc.js
+pre-commit run -a                         # flake8, isort, codespell, file hygiene
+(cd app && python manage.py test --parallel auto users api versioning imports core escriptorium reporting)
+(cd front && npm ci && npm test)          # Jest
+(cd front && npm run production)          # the bundle must build
+(cd app && python manage.py makemigrations --check --dry-run)   # no missing migration
+(cd front && npx eslint <changed files>)  # ESLint, config in front/.eslintrc.js
 ```
 
-Run a single Django test: `python manage.py test core.tests.test_models.DocumentPartTestCase`.
+The Django tests need Postgres and Redis, by default on `localhost` (set
+`SQL_HOST` and `REDIS_HOST` for other hosts). To use those of the local stack,
+uncomment the `ports` of `db` and `redis` in `docker-compose.override.yml`.
+
+Run a single Django test (in `app/`): `python manage.py test core.tests.test_models.DocumentPartTestCase`.
 `manage.py test` loads `escriptorium/test_settings.py` by itself (Celery tasks
 run eagerly). End-to-end tests: `e2e/run.sh`, see `e2e/README.md`.
 
@@ -137,7 +141,7 @@ run eagerly). End-to-end tests: `e2e/run.sh`, see `e2e/README.md`.
 ## Tests
 
 - Django tests live in `app/apps/<app>/tests/test_*.py` (or `tests.py`); the
-  `name-tests-test` hook enforces the `test_` prefix. Build fixtures with
+  `name-tests-test` hook only checks for `test*.py`. Build fixtures with
   `core/tests/factory.py` (`CoreFactoryTestCase`,
   `CoreFactoryTransactionTestCase`) instead of new ad-hoc setup.
 - Tests run in parallel, one database per worker: don't rely on test order,
