@@ -1217,6 +1217,10 @@ class PartViewSet(DocumentPermissionMixin, ModelViewSet):
     def rotate(self, request, document_pk=None, pk=None):
         document_part = self.get_object()
         angle = self.request.data.get('angle')
+        if angle and not document_part.tasks_finished():
+            # a task running on the old image would write coordinates for it (#324)
+            return Response({'status': 'error', 'error': 'Already processing.'},
+                            status=status.HTTP_400_BAD_REQUEST)
         if angle:
             document_part.rotate(angle, user=self.request.user)
             return Response({'status': 'done'}, status=200)
