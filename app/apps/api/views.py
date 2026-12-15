@@ -1684,6 +1684,10 @@ class LineTranscriptionViewSet(DocumentPermissionMixin, ModelViewSet):
     @action(detail=False, methods=['PUT'])
     def bulk_update(self, request, document_pk=None, part_pk=None, pk=None):
         lines = request.data.get('lines')
+        if not isinstance(lines, list) or not all(isinstance(line, dict) and line.get('pk')
+                                                  for line in lines):
+            return Response({'lines': ['A list of objects, each with a "pk", is required.']},
+                            status=status.HTTP_400_BAD_REQUEST)
         response = []
         errors = []
         for line in lines:
