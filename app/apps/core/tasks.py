@@ -641,9 +641,13 @@ def segtrain(model_pk=None, part_pks=[], document_pk=None, task_group_pk=None, u
 
 
 @shared_task(bind=True, autoretry_for=(MemoryError,), default_retry_delay=60)
-def segment(self, instance_pks, user_pk=None, model_pk=None, steps=None, text_direction=None, override=None, task_group_pk=None, **kwargs):
+def segment(self, instance_pks, user_pk=None, model_pk=None, steps=None, text_direction=None, override=None, task_group_pk=None, only_missing=False, **kwargs):
     """
     steps can be either 'regions', 'lines' or 'both'
+
+    only_missing is used before a transcription: pages which are already
+    segmented are left alone and steps is ignored. This is checked here and not
+    when the task is queued, because a segmentation may be pending at that time.
     """
     DocumentPart = apps.get_model('core', 'DocumentPart')
     OcrModel = apps.get_model('core', 'OcrModel')
@@ -671,6 +675,12 @@ def segment(self, instance_pks, user_pk=None, model_pk=None, steps=None, text_di
         except DocumentPart.DoesNotExist:
             logger.warning('Trying to segment non-existent DocumentPart : %s', pk)
             continue
+
+        if only_missing:
+            if part.segmented:
+                continue
+            # keep existing regions and don't add the detected ones to them
+            steps = 'lines' if part.blocks.exists() else 'both'
 
         # actual segmentation call
         try:

@@ -1177,7 +1177,10 @@ class DocumentPart(ExportModelOperationsMixin("DocumentPart"), CascadeUpdate, Or
 
     @property
     def segmented(self):
-        return self.lines.count() > 0
+        # the state covers the pages on which no line was found (or kept),
+        # the lines those which were segmented by hand or by an import
+        return (self.workflow_state >= self.WORKFLOW_STATE_SEGMENTED
+                or self.lines.exists())
 
     @property
     def has_masks(self):
@@ -1523,6 +1526,7 @@ class DocumentPart(ExportModelOperationsMixin("DocumentPart"), CascadeUpdate, Or
         """
         steps: lines regions masks
         """
+        previous_state = self.workflow_state
         self.workflow_state = self.WORKFLOW_STATE_SEGMENTING
         self.save()
 
@@ -1603,7 +1607,15 @@ class DocumentPart(ExportModelOperationsMixin("DocumentPart"), CascadeUpdate, Or
 
         im.close()
 
-        self.workflow_state = self.WORKFLOW_STATE_SEGMENTED
+        if steps in ["lines", "both"] or self.lines.exists():
+            self.workflow_state = self.WORKFLOW_STATE_SEGMENTED
+        else:
+            # nobody looked for lines yet: a transcription still has to do it
+            self.workflow_state = (
+                self.WORKFLOW_STATE_CONVERTED
+                if previous_state == self.WORKFLOW_STATE_SEGMENTING
+                else previous_state
+            )
         self.save()
         self.recalculate_ordering(read_direction=read_direction)
 
@@ -1725,7 +1737,7 @@ class DocumentPart(ExportModelOperationsMixin("DocumentPart"), CascadeUpdate, Or
                 kw.pop('model_pk', None)  # we don't want to segment with a transcription model
                 # without steps, segment() builds neither regions nor lines (#1178)
                 kw['steps'] = 'both'
-                tasks.append(segment.si(instance_pks=[self.pk], report_label=f'Segment in {self.document.name}', **kw))
+                tasks.append(segment.si(instance_pks=[self.pk], only_missing=True, report_label=f'Segment in {self.document.name}', **kw))
             tasks.append(transcribe.si(instance_pks=[self.pk], report_label=f'Transcribe in {self.document.name}', **kwargs))
 
         if commit:
