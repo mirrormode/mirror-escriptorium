@@ -222,7 +222,22 @@ class ZipParser(ParserDocument):
     def total(self):
         # TODO: we open the file twice on upload
         with zipfile.ZipFile(self.file) as zfh:
-            return len(zfh.infolist())
+            return len(self.entries(zfh))
+
+    @staticmethod
+    def entries(zfh):
+        """
+        The files of the archive, without its folders and the metadata macOS
+        adds when it zips (everything under __MACOSX/ and the ._ AppleDouble
+        files): they carry the extension of the real files but are neither
+        images nor XML.
+        """
+        return [
+            finfo for finfo in zfh.infolist()
+            if not finfo.is_dir()
+            and '__MACOSX' not in finfo.filename.split('/')
+            and not os.path.basename(finfo.filename).startswith('._')
+        ]
 
     def parse(self, start_at=0, override=False, user=None):
         assert (
@@ -230,10 +245,11 @@ class ZipParser(ParserDocument):
         ), "A TaskReport instance should be provided while parsing data."
 
         with zipfile.ZipFile(self.file) as zfh:
-            total = len(zfh.infolist())
+            entries = self.entries(zfh)
+            total = len(entries)
 
             # first loop to get all images
-            for index, finfo in enumerate(zfh.infolist()):
+            for index, finfo in enumerate(entries):
                 if index < start_at:
                     continue
 
@@ -276,7 +292,7 @@ class ZipParser(ParserDocument):
                         pass
 
             # second loop for all xmls
-            for index, finfo in enumerate(zfh.infolist()):
+            for index, finfo in enumerate(entries):
                 if index < start_at:
                     continue
 
