@@ -48,6 +48,11 @@ services:
     build: ./nginx
     environment:
       - SERVERNAME=${DOMAIN:-localhost}
+    # nginx resolves its upstreams (web:8000, channelserver:5000) when it
+    # starts, and exits with 'host not found in upstream' if they don't exist yet
+    depends_on:
+      - web
+      - channelserver
     volumes:
       - static:/usr/src/app/static
       - media:/usr/src/app/media
