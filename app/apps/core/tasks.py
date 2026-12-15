@@ -59,6 +59,7 @@ from core.search import (
 # DO NOT REMOVE THIS IMPORT, it will break celery tasks located in this file
 from reporting.tasks import create_task_reporting  # noqa F401
 from users.consumers import send_event
+from versioning.models import NoChangeException
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -365,7 +366,11 @@ class FrontendFeedback(Callback):
         logger.info(f'Epoch {trainer.current_epoch} finished.')
         self.es_model.training_accuracy = val_metric
         relpath = os.path.relpath(self.model_directory, settings.MEDIA_ROOT)
-        self.es_model.new_version(file=f'{relpath}/checkpoint_epoch={trainer.current_epoch}.ckpt')
+        try:
+            self.es_model.new_version(file=f'{relpath}/checkpoint_epoch={trainer.current_epoch}.ckpt')
+        except NoChangeException:
+            # a training which was stopped after this epoch was started again
+            pass
         self.es_model.save()
 
         send_event(self.room_name, self.room_pk, "training:eval", {

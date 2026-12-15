@@ -1,13 +1,19 @@
 import json
 import os
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.urls import reverse
 
 from core.models import Document, OcrModel
-from core.tasks import align, detect_model_architecture, qualify_model, train
+from core.tasks import (
+    FrontendFeedback,
+    align,
+    detect_model_architecture,
+    qualify_model,
+    train,
+)
 from core.tests.factory import CoreFactoryTestCase
 
 # DO NOT REMOVE THIS IMPORT, it will break a lot of tests
@@ -155,6 +161,33 @@ class TasksTestCase(CoreFactoryTestCase):
         self.assertIn('at least 10 transcribed lines, it got 9', message)
         model.refresh_from_db()
         self.assertFalse(model.training)
+
+    @patch('core.tasks.send_event')
+    def test_training_again_after_the_first_epoch(self, send_event):
+        # a training which was stopped after its first epoch and is started
+        # again stores the same version a second time
+        document = self.factory.make_document()
+        model = OcrModel.objects.create(name='again', owner=document.owner,
+                                        job=OcrModel.MODEL_JOB_RECOGNIZE, file_size=0)
+        model_dir = os.path.join(settings.MEDIA_ROOT, 'models', 'again')
+
+        def train_epochs(*accuracies):
+            callback = FrontendFeedback(model, model_dir, document.pk)
+            for epoch, accuracy in enumerate(accuracies):
+                callback.on_train_epoch_end(
+                    Mock(current_epoch=epoch, logged_metrics={'val_accuracy': accuracy}), None)
+
+        train_epochs(0.0)
+        train_epochs(0.0, 0.5)
+
+        model.refresh_from_db()
+        self.assertEqual([version['data']['file'] for version in model.versions],
+                         ['models/again/checkpoint_epoch=1.ckpt',
+                          'models/again/checkpoint_epoch=0.ckpt'])
+        self.assertEqual(model.training_epoch, 1)
+        self.assertEqual(model.training_accuracy, 0.5)
+        # the user interface is informed about each epoch
+        self.assertEqual([call.args[3]['epoch'] for call in send_event.call_args_list], [0, 0, 1])
 
     def test_align_task(self):
         """Unit tests for document alignment task"""
