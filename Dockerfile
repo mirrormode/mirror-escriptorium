@@ -24,6 +24,11 @@ COPY ./app/manage.py /usr/src/app/manage.py
 COPY ./app/requirements.txt /usr/src/app/requirements.txt
 COPY ./app/uwsgi.ini /usr/src/app/uwsgi.ini
 
+# The base image only changes on base-* tags: bring its Python packages up to
+# requirements.txt (as the tests job does), so a dependency bump doesn't need a
+# new base image. Only the packages that differ are reinstalled.
+RUN pip --no-cache-dir install --root-user-action ignore -q -r requirements.txt
+
 COPY ./app/apps /usr/src/app/apps
 COPY ./app/escriptorium /usr/src/app/escriptorium
 COPY ./app/locale /usr/src/app/locale
