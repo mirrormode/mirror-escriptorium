@@ -1,4 +1,5 @@
 import * as api from "../api";
+import { getChangedTypeNames } from "../util/typeNames";
 import {
     createComponentTaxonomy,
     retrieveComponentTaxonomies,
@@ -654,6 +655,13 @@ export const actions = {
             text: text_taxos || [],
             image: img_taxos || [],
         };
+        ["regions", "lines"].forEach((category) =>
+            commit(
+                `${category}/renameTypes`,
+                getChangedTypeNames(state.types[category], types[category]),
+                { root: true },
+            ),
+        );
         commit("setTypes", types);
         commit(
             "forms/setFormState",

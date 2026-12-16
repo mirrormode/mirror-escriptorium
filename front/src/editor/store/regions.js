@@ -1,5 +1,6 @@
 import { assign } from "lodash";
 import * as api from "../api";
+import { renameTypes } from "../util/typeNames";
 
 export const initialState = () => ({
     all: [],
@@ -35,6 +36,9 @@ export const mutations = {
     },
     append(state, region) {
         state.all.push({ ...region, loaded: false });
+    },
+    renameTypes(state, names) {
+        renameTypes(state.all, names);
     },
     load(state, pk) {
         let index = state.all.findIndex((l) => l.pk == pk);

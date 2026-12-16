@@ -376,6 +376,7 @@ import SegmentationToolbar from "./SegmentationToolbar/SegmentationToolbar.vue";
 import Help from "./Help.vue";
 import { Segmenter } from "../../src/baseline.editor.js";
 import { withRetry } from "../../src/editor/util/retry.js";
+import { getChangedTypeNames } from "../../src/editor/util/typeNames.js";
 
 export default Vue.extend({
     components: {
@@ -553,6 +554,17 @@ export default Vue.extend({
                 this.segmenter.scale = 1;
                 this.segmenter.refresh();
             }
+        },
+        "$store.state.document.types": function (types, oldTypes) {
+            if (!this.segmenter) return;
+            const regionNames = getChangedTypeNames(oldTypes.regions, types.regions);
+            const lineNames = getChangedTypeNames(oldTypes.lines, types.lines);
+            if (!regionNames.size && !lineNames.size) return;
+
+            this.segmenter.renameTypes(regionNames, lineNames);
+            // the history still has the old names, so undo would remove the types
+            this.undoManager.clear();
+            this.refreshHistoryBtns();
         },
         "$store.state.document.blockShortcuts": function(n, o) {
             // make sure the segmenter does not trigger keyboard shortcuts either
