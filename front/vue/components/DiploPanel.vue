@@ -793,6 +793,25 @@ export default {
             }
         },
 
+        /**
+         * Puts the elements of the lines in the order of the lines in the store.
+         */
+        sortLineElements() {
+            const container = this.$refs.diplomaticLines;
+            const elements = new Map(
+                Array.from(container.children).map((el) => [el.getAttribute("data-line-pk"), el]),
+            );
+            let position = 0;
+            this.allLines.forEach((line) => {
+                const el = elements.get(String(line.pk));
+                if (!el) return;
+                if (container.children[position] !== el) {
+                    container.insertBefore(el, container.children[position]);
+                }
+                position++;
+            });
+        },
+
         constrainLineNumber() {
             // Removes any rogue 'br' added by the browser
             const diploLines = this.$refs.diplomaticLines;
@@ -838,8 +857,10 @@ export default {
                         line.classList.remove("alert-danger");
                         line.setAttribute("title", "");
                         // ensure existing lines have the correct data-line-pk
+                        // (not while sorting: the dragged lines have moved, their text has not changed)
                         const expectedPk = this.allLines[i].pk;
-                        if (line.getAttribute("data-line-pk") !== String(expectedPk)) {
+                        if (!this.isSortModeEnabled
+                            && line.getAttribute("data-line-pk") !== String(expectedPk)) {
                             line.setAttribute("data-line-pk", expectedPk);
                         }
                     } else {
@@ -901,12 +922,18 @@ export default {
         async moveLines(lines) {
             let movedLines = this.movedLines;
             if (lines && lines.length) movedLines = lines;
+            // a move must not be sent again together with the next one
+            this.movedLines = [];
             if(movedLines.length != 0) {
                 try {
                     await this.$store.dispatch("lines/move", movedLines)
-                    this.movedLines = []
                 } catch (err) {
                     console.log("couldn't recalculate order of line", err)
+                    this.$store.dispatch("alerts/add", {
+                        color: "alert",
+                        message: "Could not save the new order of the lines. " +
+                            "They were moved back.",
+                    });
                 }
             }
         },

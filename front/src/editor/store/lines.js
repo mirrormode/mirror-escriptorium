@@ -16,6 +16,9 @@ export const initialState = () => ({
     debouncedRecalculateMasks: null,
     debouncedRecalculateOrdering: null,
     isDragging: false,
+    // the last request to move lines, and the order before the unconfirmed moves
+    pendingMove: null,
+    confirmedOrder: null,
     loading: false,
 });
 
@@ -161,6 +164,12 @@ export const mutations = {
     },
     setIsDragging(state, dragging) {
         state.isDragging = dragging;
+    },
+    setPendingMove(state, request) {
+        state.pendingMove = request;
+    },
+    setConfirmedOrder(state, lines) {
+        state.confirmedOrder = lines;
     },
 };
 
@@ -400,14 +409,43 @@ export const actions = {
         return { createdLine, deletedPKs, deletedLines };
     },
 
-    async move({ commit, rootState }, movedLines) {
-        const resp = await api.moveLines(
-            rootState.document.id,
-            rootState.parts.pk,
-            { lines: movedLines },
-        );
-        let data = resp.data;
-        commit("updateOrder", { lines: data, recalculate: false });
+    /**
+     * Shows the new order at once, so that the panels never disagree with the store, and
+     * sends the moves one after the other.
+     */
+    async move({ state, commit, rootState }, movedLines) {
+        const documentPk = rootState.document.id;
+        const partPk = rootState.parts.pk;
+        const previousMove = state.pendingMove;
+        if (!previousMove) {
+            commit("setConfirmedOrder", state.all.map(({ pk, order }) => ({ pk, order })));
+        }
+
+        const moved = new Set(movedLines.map((l) => l.pk));
+        const lines = state.all.filter((l) => !moved.has(l.pk));
+        [...movedLines]
+            .sort((a, b) => a.order - b.order)
+            .forEach(({ pk, order }) => lines.splice(order, 0, { pk }));
+        commit("updateOrder", { lines, recalculate: true });
+
+        const request = (async () => {
+            // a failed move was already reported
+            if (previousMove) await previousMove.catch(() => {});
+            return api.moveLines(documentPk, partPk, { lines: movedLines });
+        })();
+        commit("setPendingMove", request);
+
+        try {
+            const resp = await request;
+            // the user moved to another image while this was saving
+            if (rootState.parts.pk === partPk) commit("setConfirmedOrder", resp.data);
+        } finally {
+            // the last request sets the order of the server, or the old one if it failed
+            if (state.pendingMove === request) {
+                commit("updateOrder", { lines: state.confirmedOrder, recalculate: false });
+                commit("setPendingMove", null);
+            }
+        }
     },
 
     recalculateMasks({ state, commit, rootState }, only = []) {
