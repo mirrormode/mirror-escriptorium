@@ -23,8 +23,11 @@ class TranscribeUnsegmentedTestCase(CoreFactoryTestCase):
         self.document = self.factory.make_document(owner=self.user)
         self.part = self.make_part()
         self.transcription = self.factory.make_transcription(document=self.document)
+        # only a model with a file can transcribe; kraken is replaced, so the
+        # file needn't exist
         self.model = OcrModel.objects.create(
-            name='rec', owner=self.user, job=OcrModel.MODEL_JOB_RECOGNIZE, file_size=0)
+            name='rec', owner=self.user, job=OcrModel.MODEL_JOB_RECOGNIZE,
+            file='models/rec/rec.safetensors', file_size=0)
         self.client.force_login(self.user)
 
         patcher = patch('core.models.SegmentationTaskModel')
