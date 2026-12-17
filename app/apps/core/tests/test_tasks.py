@@ -175,7 +175,7 @@ class TasksTestCase(CoreFactoryTestCase):
             callback = FrontendFeedback(model, model_dir, document.pk)
             for epoch, accuracy in enumerate(accuracies):
                 callback.on_train_epoch_end(
-                    Mock(current_epoch=epoch, logged_metrics={'val_accuracy': accuracy}), None)
+                    Mock(current_epoch=epoch, logged_metrics={'val_metric': accuracy}), None)
 
         train_epochs(0.0)
         train_epochs(0.0, 0.5)
