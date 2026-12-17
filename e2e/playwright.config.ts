@@ -11,7 +11,7 @@ export default defineConfig({
     outputDir: "./results/artifacts",
     // the tests share one app and one database: each spec creates what it changes
     fullyParallel: false,
-    workers: CI ? 2 : undefined,
+    workers: CI ? 4 : undefined,
     forbidOnly: CI,
     // a flaky test is a bug to fix, not to retry
     retries: 0,
