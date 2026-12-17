@@ -4,6 +4,16 @@ stages:
   - e2e
   - deploy
 
+# One pipeline per commit: the merge request's when the branch has one open,
+# the branch's otherwise (develop, tags, schedules, branches without an MR).
+# Without this, every push to a branch with an MR ran two identical pipelines.
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - when: always
+
 default:
   # a newer push to the same branch cancels this pipeline
   interruptible: true
