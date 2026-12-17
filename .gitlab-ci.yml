@@ -4,6 +4,16 @@ stages:
   - e2e
   - deploy
 
+# One pipeline per commit: the merge request's when the branch has one open,
+# the branch's otherwise (develop, tags, schedules, branches without an MR).
+# Without this, every push to a branch with an MR ran two identical pipelines.
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - when: always
+
 default:
   # a newer push to the same branch cancels this pipeline
   interruptible: true
@@ -74,8 +84,9 @@ tests:
     # tblib: lets --parallel workers send a failing test's traceback back;
     # unittest-xml-reporting: the JUnit report (see escriptorium/test_runner.py)
     - pip install -r app/requirements.txt tblib unittest-xml-reporting
-    # one worker per CPU, each with its own database (see escriptorium/test_runner.py)
-    - TEST_JUNIT_FILE="$CI_PROJECT_DIR/junit-tests.xml" python app/manage.py test --parallel -v 2 users api versioning imports core escriptorium reporting
+    # 8 workers, each with its own database (see escriptorium/test_runner.py):
+    # not one per CPU, the runners share their machines with other jobs and services
+    - TEST_JUNIT_FILE="$CI_PROJECT_DIR/junit-tests.xml" python app/manage.py test --parallel 8 -v 2 users api versioning imports core escriptorium reporting
 
   # GitLab shows the tests of each pipeline (Tests tab) and of an MR
   artifacts:
@@ -111,6 +122,8 @@ js-tests:
 build:
   stage: build
   image: node:24-alpine
+  # nothing to wait for: starts with the test jobs, and e2e right after it
+  needs: []
 
   rules:
     # skip when building gitlab pages

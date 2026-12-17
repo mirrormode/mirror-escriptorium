@@ -29,8 +29,8 @@ python manage.py migrate --no-input > "$logs/migrate.log" 2>&1 || {
 }
 python manage.py e2e_seed --output "$root/e2e/.seed.json" > /dev/null
 
-# one worker on every queue, as small as the CI runner
-celery -A escriptorium worker -l INFO -E -Ofair --prefetch-multiplier 1 -c 2 \
+# one worker on every queue, a process per Playwright worker (playwright.config.ts)
+celery -A escriptorium worker -l INFO -E -Ofair --prefetch-multiplier 1 -c 4 \
   -Q default,live,low-priority,gpu,jvm,intensive-inference \
   > "$logs/celery.log" 2>&1 &
 echo $! > "$logs/celery.pid"
