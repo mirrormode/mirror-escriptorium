@@ -1735,8 +1735,6 @@ class DocumentPart(ExportModelOperationsMixin("DocumentPart"), CascadeUpdate, Or
             if not self.segmented:
                 kw = kwargs.copy()
                 kw.pop('model_pk', None)  # we don't want to segment with a transcription model
-                # without steps, segment() builds neither regions nor lines (#1178)
-                kw['steps'] = 'both'
                 tasks.append(segment.si(instance_pks=[self.pk], only_missing=True, report_label=f'Segment in {self.document.name}', **kw))
             tasks.append(transcribe.si(instance_pks=[self.pk], report_label=f'Transcribe in {self.document.name}', **kwargs))
 
@@ -1881,15 +1879,6 @@ class DocumentPart(ExportModelOperationsMixin("DocumentPart"), CascadeUpdate, Or
         for region in self.blocks.all():
             region.box = [(int(x - x1), int(y - y1)) for x, y in region.box]
             region.save()
-
-    def enforce_line_order(self):
-        # django-ordered-model doesn't care about unicity and linearity...
-        lines = self.lines.order_by("order", "pk")
-        for i, line in enumerate(lines):
-            if line.order != i:
-                logger.debug("Enforcing line order %d : %d" % (line.pk, i))
-                line.order = i
-                line.save()
 
 
 def _is_number(value):
@@ -2079,16 +2068,6 @@ class Line(CascadeUpdate, OrderedModel):
         else:
             return None
 
-    def set_box(self, box):
-        self.mask = [
-            (box[0], box[1]),
-            (box[0], box[3]),
-            (box[2], box[3]),
-            (box[2], box[1]),
-        ]
-
-    # Django < 5 took a second argument, `name`, and ignored it: set_box was never
-    # called by `line.box = ...`, which only replaces the cached value. Kept so.
     box = cached_property(get_box)
 
     def make_external_id(self):

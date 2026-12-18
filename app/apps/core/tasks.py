@@ -849,9 +849,10 @@ def train_(qs, document=None, transcription=None, model=None, user=None, collect
                                   mask=F('line__mask'),
                                   image=F('line__document_part__image')))
 
-    # shuffle ground truth lines
     if len(ground_truth) < MIN_TRAINING_LINES:
         raise NotEnoughTrainingData(len(ground_truth))
+
+    # shuffle ground truth lines
     np.random.default_rng(241960353267317949653744176059648850006).shuffle(ground_truth)
     partition = int(len(ground_truth) / 10)
 

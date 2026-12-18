@@ -26,8 +26,8 @@ A web app to transcribe, annotate and publish historical documents, built on
 | `docker-compose.yml` | Local stack: web, channelserver (daphne), Celery workers per queue (`celery-jvm`, for text alignment, only in the override example), Postgres, Redis, nginx |
 
 Stack: Python 3.12, Django 5.2 LTS, DRF, Channels, Celery, Postgres 15,
-Redis, optional Elasticsearch 7.17. Front built with webpack; CI builds it with
-**Node 12**, so don't use syntax or packages that need a newer Node.
+Redis, optional Elasticsearch 7.17. Front built with webpack, on the Node
+version of the `Dockerfile`: don't use syntax or packages that need a newer one.
 
 ## Commands
 
