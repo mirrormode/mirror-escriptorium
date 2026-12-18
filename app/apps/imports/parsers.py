@@ -929,13 +929,6 @@ The ALTO file should contain a Description/sourceImageInformation/fileName tag f
                     % (polygon, self.file.name, lineTag.sourceline),
                     logger_fct=logger.warning,
                 )
-        else:
-            line.box = [
-                int(float(lineTag.get("HPOS"))),
-                int(float(lineTag.get("VPOS"))),
-                int(float(lineTag.get("HPOS"))) + int(float(lineTag.get("WIDTH"))),
-                int(float(lineTag.get("VPOS"))) + int(float(lineTag.get("HEIGHT"))),
-            ]
 
         try:
             tag = lineTag.get("TAGREFS").strip().split(" ")[0]
