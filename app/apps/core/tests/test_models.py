@@ -661,7 +661,8 @@ class DocumentPartTranscribeTaskTestCase(CoreFactoryTestCase):
 
         self.assertEqual([t.task for t in tasks], ['core.tasks.segment', 'core.tasks.transcribe'])
         segment = tasks[0].kwargs
-        self.assertEqual(segment['steps'], 'both')
+        # segment() then picks the steps itself
+        self.assertTrue(segment['only_missing'])
         # the recognition model is not a segmentation model
         self.assertNotIn('model_pk', segment)
         self.assertEqual(tasks[1].kwargs['model_pk'], self.model.pk)

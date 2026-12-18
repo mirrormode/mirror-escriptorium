@@ -1735,8 +1735,6 @@ class DocumentPart(ExportModelOperationsMixin("DocumentPart"), CascadeUpdate, Or
             if not self.segmented:
                 kw = kwargs.copy()
                 kw.pop('model_pk', None)  # we don't want to segment with a transcription model
-                # without steps, segment() builds neither regions nor lines (#1178)
-                kw['steps'] = 'both'
                 tasks.append(segment.si(instance_pks=[self.pk], only_missing=True, report_label=f'Segment in {self.document.name}', **kw))
             tasks.append(transcribe.si(instance_pks=[self.pk], report_label=f'Transcribe in {self.document.name}', **kwargs))
 
