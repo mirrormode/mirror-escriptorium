@@ -149,18 +149,17 @@
           </li>
           {% endif %}
 
-          {% get_available_languages as languages %}
-          {% if languages|length > 1 %}
+          {% if ESC_LANGUAGES|length > 1 %}
           <li class="nav-item dropdown">
             <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown" role="button" aria-expanded="false"> {% flags_for_language 1 LANGUAGE_CODE %} <span class="caret"></span></a>
             <form action="{% url 'set_language' %}" method="post">
               {% csrf_token %}
               <ul class="dropdown-menu dropdown-menu-right" role="menu">
-                {% for lang_code, lang_name in languages %}
+                {% for lang in ESC_LANGUAGES %}
                 <li>
-                  {% language lang_code %}
-	          <button class="btn" type="submit" name="language" title="{{ lang_name }}" value="{{ lang_code }}">
-                    {% flags_for_language 1 lang_code %} <span class="{% if lang_code in LANGUAGE_CODE %}font-weight-bold{% endif %} ml-1">{{ lang_name }}</span>
+                  {% language lang.code %}
+                  <button class="btn" type="submit" name="language" title="{{ lang.name }}" value="{{ lang.code }}">
+                    {% flags_for_language 1 lang.code %} <span class="{% if lang.code == LANGUAGE_CODE %}font-weight-bold{% endif %} ml-1">{{ lang.name }}</span>
                   </button>
                   {% endlanguage %}
                 </li>
@@ -178,6 +177,10 @@
         :is-authenticated="{% if user.is_authenticated %}true{% else %}false{% endif %}"
         :search-disabled="{% if DISABLE_ELASTICSEARCH %}true{% else %}false{% endif %}"
         csrf-token="{{ csrf_token }}"
+        set-language-url="{% url 'set_language' %}"
+        current-language="{{ LANGUAGE_CODE }}"
+        language-label="{% translate 'Switch language' %}"
+        :languages="{{ ESC_LANGUAGES_JSON }}"
       ></global-navigation>
     </div>
     {% endif %}

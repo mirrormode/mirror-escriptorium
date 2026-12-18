@@ -1561,6 +1561,10 @@ msgstr ""
 msgid "Login"
 msgstr ""
 
+#: escriptorium/templates/base.html
+msgid "Switch language"
+msgstr ""
+
 #: escriptorium/templates/core/contributors.html
 #: escriptorium/templates/core/home.html
 msgid "Contributors"
