@@ -225,6 +225,44 @@ e2e-nightly:
     # early stopping
     KRAKEN_TRAINING_EPOCHS: "2"
 
+# Known vulnerabilities in the images of the latest release (see ci/trivy.sh).
+# Runs with the nightly tests. It only reports: it never fails the pipeline.
+trivy:
+  stage: test
+  needs: []
+  image:
+    # pinned by digest: the project's images on Docker Hub were compromised in
+    # March 2026 (GHSA-69fq-xp46-6x23)
+    name: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    entrypoint: [""]
+
+  rules:
+    - if: '($CI_PIPELINE_SOURCE == "schedule" || $NIGHTLY == "1") && $LANDING == null'
+      when: on_success
+    - when: never
+
+  allow_failure: true
+
+  variables:
+    TRIVY_CACHE_DIR: "$CI_PROJECT_DIR/.cache/trivy"
+
+  cache:
+    key: trivy
+    paths:
+      # the packages found in each layer: an image already scanned isn't downloaded again
+      - .cache/trivy/fanal
+
+  script:
+    - ci/trivy.sh
+
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    # the details are for the members of the project only
+    access: developer
+    paths:
+      - trivy-report
+
 .docker-build:
   stage: build
   # nothing to wait for: the image doesn't use the other jobs' output
