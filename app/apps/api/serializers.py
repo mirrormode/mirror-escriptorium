@@ -874,27 +874,27 @@ class LineSerializer(serializers.ModelSerializer):
 
 class LineOrderListSerializer(serializers.ListSerializer):
     def update(self, qs, validated_data):
-        # Maps for id->instance and id->data item.
-        line_mapping = {line.pk: line for line in qs}
-        data_mapping = {item['pk']: item for item in validated_data}
+        new_order = {item['pk']: item['order'] for item in validated_data}
 
-        # we can only go down or up (not both)
-        first_ = qs[0]
-        down = first_.order < data_mapping[first_.pk]['order']
-        lines = list(data_mapping.items())
-        lines.sort(key=lambda line: line[1]['order'])
-        if down:
-            # reverse to avoid pushing up already moved lines
-            lines.reverse()
+        with transaction.atomic():
+            part = DocumentPart.objects.select_for_update().get(pk=qs[0].document_part_id)
+            lines = list(part.lines.order_by('order', 'pk'))
+            moved = sorted((line for line in lines if line.pk in new_order),
+                           key=lambda line: new_order[line.pk])
+            lines = [line for line in lines if line.pk not in new_order]
+            for line in moved:
+                lines.insert(new_order[line.pk], line)
 
-        for i, (line_id, data) in enumerate(lines):
-            line = line_mapping.get(line_id, None)
-            line.to(data['order'])
+            changed = []
+            for order, line in enumerate(lines):
+                if line.order != order:
+                    line.order = order
+                    changed.append(line)
+            Line.objects.bulk_update(changed, ['order'])
+            part.save()  # updates the date of the last change, as Line.save does it
 
-        line.document_part.enforce_line_order()
         # returns all new ordering for the whole page
-        data = self.child.__class__(line.document_part.lines.all(), many=True).data
-        return data
+        return self.child.__class__(lines, many=True).data
 
 
 class LineOrderSerializer(serializers.ModelSerializer):

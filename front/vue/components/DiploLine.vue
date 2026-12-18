@@ -20,18 +20,12 @@ export default Vue.extend({
         }
     },
     watch: {
-        "line.order": function(n, o) {
+        "line.order": function() {
             // make sure it's at the right place,
             // in case it was just created or the ordering got recalculated
             let lineEl = this.getEl();
             if (lineEl && lineEl.parentNode) {
-                let parent = lineEl.parentNode;
-                parent.removeChild(lineEl);
-                if (parent.children[n]) {
-                    parent.insertBefore(lineEl, parent.children[n]);
-                } else {
-                    parent.appendChild(lineEl);
-                }
+                this.$parent.sortLineElements();
                 this.setElContent(this.line.currentTrans.content);
             }
         },
@@ -44,6 +38,11 @@ export default Vue.extend({
     mounted() {
         Vue.nextTick(function() {
             this.$parent.appendLine(null, this.line.pk);
+            // a joined or split line does not belong at the end
+            const last = this.$parent.$refs.diplomaticLines.childElementCount - 1;
+            if (this.$parent.allLines[last]?.pk !== this.line.pk) {
+                this.$parent.sortLineElements();
+            }
             if (this.line.currentTrans) this.setElContent(this.line.currentTrans.content);
         }.bind(this));
     },

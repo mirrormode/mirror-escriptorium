@@ -2079,6 +2079,18 @@ class PkScopingTestCase(CoreFactoryTestCase):
         self.other_line.refresh_from_db()
         self.assertEqual(self.other_line.order, 0)
 
+    def test_line_move(self):
+        lines = [Line.objects.create(document_part=self.mine, baseline=[[0, i], [9, i]]) for i in range(7)]
+        pks = [line.pk for line in lines]
+        # a line above the new place and two below it
+        resp = self.call('api:line-move', {'lines': [
+            {'pk': pks[0], 'order': 1}, {'pk': pks[3], 'order': 2}, {'pk': pks[4], 'order': 3}]})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        expected = [pks[i] for i in (1, 0, 3, 4, 2, 5, 6)]
+        self.assertEqual(resp.json(), [{'pk': pk, 'order': i} for i, pk in enumerate(expected)])
+        self.assertEqual(list(self.mine.lines.order_by('order').values_list('pk', 'order')),
+                         [(pk, i) for i, pk in enumerate(expected)])
+
     def test_line_bulk_create_ignores_payload_part(self):
         # document_part in the body must not override the part in the URL
         resp = self.call('api:line-bulk-create',
